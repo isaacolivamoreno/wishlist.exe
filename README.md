@@ -45,7 +45,7 @@ Add the new service to the existing UGOS Docker project (on the same network as 
 ~~~yaml
   wishlist:
     build:
-      context: https://github.com/isaacolivamoreno/wishlist.git#main
+      context: https://github.com/isaacolivamoreno/wishlist.exe.git#main
     environment:
       APP_ORIGIN: https://wishlist.isaacoliva.io
       DATABASE_PATH: /app/data/wishlist.sqlite
