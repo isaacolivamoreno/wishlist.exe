@@ -105,12 +105,12 @@ export function PublicPage({ handle, example, navigate }) {
   }, [handle, example, safeMode]);
   useEffect(() => {
     if (!list) return;
-    document.title = (list.profile.title || list.profile.displayName + "'s wishlist") + " | Wishlist";
+    document.title = (list.profile.title || list.profile.displayName + "'s wishlist") + " | wishlist.exe";
     const meta = document.createElement("meta");
     meta.name = "robots";
     meta.content = "noindex";
     document.head.appendChild(meta);
-    return () => { meta.remove(); document.title = "Wishlist | A list as individual as you"; };
+    return () => { meta.remove(); document.title = "wishlist.exe | Personal wishlists"; };
   }, [list?.profile.title, list?.profile.displayName]);
 
   async function claim(gift) {

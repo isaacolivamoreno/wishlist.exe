@@ -3,7 +3,7 @@ import { ArrowUpRight, BookOpen, Camera, Check, Coffee, Gift, Heart, Laptop, Lea
 import { photoUrl, uploadPhoto } from "./api.js";
 
 export function Brand({ navigate }) {
-  return <a className="brand" href="/" onClick={navigate ? event => { event.preventDefault(); navigate("/"); } : undefined}><span className="brand-mark">[+]</span>wishlist<span className="brand-dot">.exe</span></a>;
+  return <a className="brand" href="/" onClick={navigate ? event => { event.preventDefault(); navigate("/"); } : undefined}><img className="brand-app-icon" src="/app-icon-192.png" width="28" height="28" alt="" />wishlist<span className="brand-dot">.exe</span></a>;
 }
 
 export function Button({ children, className = "", variant = "primary", ...props }) {

@@ -906,3 +906,14 @@ input:focus-visible,textarea:focus-visible,select:focus-visible { outline:3px so
 .privacy-body p { color:var(--char2);font-size:15px; }
 .privacy-body a { text-decoration:underline;color:var(--olive); }
 .discogs-link { display:inline-flex;gap:5px;align-items:center;color:var(--page-ink);font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:3px; }
+
+.brand-app-icon {
+  display: block;
+  width: 29px;
+  height: 29px;
+  flex: none;
+  border: 1px solid #978b78;
+}
+@media (max-width: 740px) {
+  .brand-app-icon { width: 25px; height: 25px; }
+}
