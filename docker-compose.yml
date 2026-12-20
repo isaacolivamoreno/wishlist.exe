@@ -6,9 +6,12 @@ services:
       PINTEREST_CLIENT_ID: ${PINTEREST_CLIENT_ID:-}
       PINTEREST_CLIENT_SECRET: ${PINTEREST_CLIENT_SECRET:-}
       DATABASE_PATH: /app/data/wishlist.sqlite
+      AUTO_UPDATE: "true"
+      UPDATE_INTERVAL: "300"
     volumes:
       - wishlist-data:/app/data
     restart: unless-stopped
+    stop_grace_period: 25s
 
 volumes:
   wishlist-data:

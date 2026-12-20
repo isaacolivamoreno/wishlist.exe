@@ -154,7 +154,7 @@ export function createApp({
 
   app.get("/api/health", (_req, res) => {
     db.prepare("SELECT 1").get();
-    res.json({ ok: true });
+    res.json({ ok: true, ...(process.env.WISHLIST_REVISION ? { revision: process.env.WISHLIST_REVISION } : {}) });
   });
 
   app.post("/api/auth/register", signupLimit, async (req, res) => {

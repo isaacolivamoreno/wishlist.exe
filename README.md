@@ -49,16 +49,27 @@ Add the new service to the existing UGOS Docker project (on the same network as 
     environment:
       APP_ORIGIN: https://wishlist.isaacoliva.io
       DATABASE_PATH: /app/data/wishlist.sqlite
+      AUTO_UPDATE: "true"
+      UPDATE_INTERVAL: "300"
     volumes:
       - wishlist-data:/app/data
     restart: unless-stopped
+    stop_grace_period: 25s
 ~~~
 
 Add `wishlist-data:` to the existing top-level `volumes:` section. In the existing Cloudflare tunnel, add the public hostname `wishlist.isaacoliva.io` with the service URL `http://wishlist:8080`. Leave the other applications' services and volumes in place. The new app uses its own database and owner sessions.
 
-After recreating the service, check `https://wishlist.isaacoliva.io/api/health` for `{"ok":true}`.
+After recreating the service, check `https://wishlist.isaacoliva.io/api/health` for `ok: true` and the active revision.
 
 The checked-in Docker Compose file also supports a standalone deployment. Set `APP_ORIGIN` to the correct HTTPS hostname. Use the actual HTTPS address in production so session cookies and same-origin checks work correctly.
+
+## Automatic updates
+
+The Docker image starts the wishlist server with its update supervisor. With `AUTO_UPDATE=true` (the default), the running container checks the public GitHub `main` branch every `UPDATE_INTERVAL` seconds (300 by default). It prepares new commits in a separate directory, installs locked dependencies, builds the website, and runs the tests while the current server continues serving requests. A successful build is switched into service after a health check. Failed builds leave the previous release running, and failed startups restore it automatically.
+
+The SQLite database and photos are stored at `/app/data`; release folders are separate from that data. The active release and the previous release are retained in the container, so ordinary container restarts reuse the last healthy revision. Recreating the container starts from the image and fetches later revisions as needed. Changes to the Dockerfile, OS packages or the supervisor require an image rebuild. Set `AUTO_UPDATE=false` to stop polling.
+
+Push to `main` only after the owner approves the change, because the NAS will pick up successful updates automatically.
 
 ## Pinterest Beta
 
