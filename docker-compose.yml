@@ -1,0 +1,14 @@
+services:
+  wishlist:
+    build: .
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-https://wishlist.isaacoliva.io}
+      PINTEREST_CLIENT_ID: ${PINTEREST_CLIENT_ID:-}
+      PINTEREST_CLIENT_SECRET: ${PINTEREST_CLIENT_SECRET:-}
+      DATABASE_PATH: /app/data/wishlist.sqlite
+    volumes:
+      - wishlist-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  wishlist-data:

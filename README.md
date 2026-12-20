@@ -1,0 +1,83 @@
+# wishlist.exe
+
+A shared, customizable wishlist app for gift-giving groups and individual lists. The visual design extends Isaac's original wishlist: textured bone paper, olive window bars, three-circle controls, hard shadows, dashed cards, Instrument Sans and Space Mono.
+
+## What people can do
+
+- Create or join a group using a name, with no password required on the device where a guest joins.
+- Share a group link so everyone can find a person and claim a gift anonymously.
+- Save a guest wishlist as a reusable account with a unique username and password, preserving its gifts and group memberships.
+- Create a personal wishlist with a permanent sharing link, or join several groups with the same list.
+- Customize a theme, accent colors, headline font, card layout, moodboard and favorite color swatches.
+- Answer optional prompts about routines, interests, gift preferences, sizes and style. Music lovers can link their Discogs collection or wantlist.
+- Add product links and ideas, try product metadata auto-fill, upload photos and mark favorites.
+- Keep gift reservations hidden in Surprise Mode. No claim notifications are sent.
+- Use Pinterest Beta to select public Pins, suggest gift categories, and import a moodboard and palette when the developer integration is enabled.
+
+A group-only wishlist is editable with the private browser session established at creation. Saving it as an account enables access on additional devices and a separate sharing link. Anyone can browse published groups and lists; only the owner can modify their own list.
+
+## Local development
+
+Requires Node.js 24 or newer.
+
+~~~sh
+npm ci
+npm run build
+npm start
+~~~
+
+Open http://127.0.0.1:8080. The default database is `data/wishlist.sqlite` (ignored by Git).
+
+For hot reload, run `npm run dev:api` and `npm run dev` in separate terminals. Vite proxies API requests to port 8080.
+
+~~~sh
+npm test
+~~~
+
+Tests cover owner privacy, anonymous claims and undo, duplicate reservations, public group lookup, passwordless guest creation, converting a guest to a reusable account, cross-account protection, recovery, theme/Discogs validation, product metadata and the mocked Pinterest OAuth flow.
+
+## Deploy on the NAS
+
+The Docker image serves the React app and its Express API together. SQLite and photos are stored in the persistent `/app/data` volume. Keep the data volume when recreating the container.
+
+Add the new service to the existing UGOS Docker project (on the same network as the existing Cloudflare connector). Once the repository is published, the service can use its Git URL as the build context:
+
+~~~yaml
+  wishlist:
+    build:
+      context: https://github.com/isaacolivamoreno/wishlist.git#main
+    environment:
+      APP_ORIGIN: https://wishlist.isaacoliva.io
+      DATABASE_PATH: /app/data/wishlist.sqlite
+    volumes:
+      - wishlist-data:/app/data
+    restart: unless-stopped
+~~~
+
+Add `wishlist-data:` to the existing top-level `volumes:` section. In the existing Cloudflare tunnel, add the public hostname `wishlist.isaacoliva.io` with the service URL `http://wishlist:8080`. Leave the other applications' services and volumes in place. The new app uses its own database and owner sessions.
+
+After recreating the service, check `https://wishlist.isaacoliva.io/api/health` for `{"ok":true}`.
+
+The checked-in Docker Compose file also supports a standalone deployment. Set `APP_ORIGIN` to the correct HTTPS hostname. Use the actual HTTPS address in production so session cookies and same-origin checks work correctly.
+
+## Pinterest Beta
+
+Public Pin links are supported without an account connection. To enable the board and Pin picker, register the app through [Pinterest Developers](https://developers.pinterest.com/docs/getting-started/connect-app/) and obtain approval for the integration. For production use, [request Standard access](https://developers.pinterest.com/docs/key-concepts/access-tiers/).
+
+Configure this exact redirect URI with Pinterest:
+
+`https://wishlist.isaacoliva.io/api/pinterest/callback`
+
+Provide the approved app's `PINTEREST_CLIENT_ID` and `PINTEREST_CLIENT_SECRET` as private container environment variables. The app requests only `boards:read,pins:read` and reads public boards. The OAuth connection is temporary and tokens are held only in server memory. The selected Pins retain links to their Pinterest sources. Users review the selected pins before publishing them or applying a suggested palette.
+
+The privacy page is `/privacy`. Describe the Pin picker, public moodboard and gift classification in the Pinterest app review. The connection feature is disabled until the application credentials are supplied. See the [Pinterest OAuth setup guide](https://developers.pinterest.com/docs/getting-started/set-up-authentication-and-authorization/) and [developer guidelines](https://developers.pinterest.com/terms/).
+
+## Why the setup questions are designed this way
+
+The prompts help recipients express what they actually want without turning setup into a long survey.
+
+- Specific wishes, current needs and a few desired gifts are based on research showing that recipients value gifts they expressly request. [Gino and Flynn, 2011](https://www.gsb.stanford.edu/insights/give-them-gift-theyre-expecting).
+- Questions about routine, size, preferred materials, brands and things to avoid support practical gift choices. [Baskin et al., 2014](https://academic.oup.com/jcr/article-abstract/41/1/169/1810280).
+- Experience, handmade and shared-activity options reflect research about the relationship benefits of experiential gifts. [Chan and Mogilner, 2017](https://academic.oup.com/jcr/article-abstract/43/6/913/2632328).
+
+All prompts are optional. The hobby and drink selections suggest starting gift ideas; they never publish automatically.
