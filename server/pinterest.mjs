@@ -104,15 +104,52 @@ export function registerPinterest(app, { requireOwner, origin, limiter, config =
     if (!value) throw new HttpError(401, "Connect Pinterest to browse your boards.");
     return value;
   }
+  function safeCode(value) {
+    if (typeof value !== "string" && typeof value !== "number") return "";
+    const code = String(value);
+    return /^[a-z0-9_]{1,60}$/i.test(code) ? code : "";
+  }
+
   async function pinterestRequest(req, path, current) {
-    const response = await fetcher(API + path, { headers: { Authorization: "Bearer " + current.access, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10000) });
+    let response;
+    // Retrying a read once helps if a temporary network or Pinterest error
+    // interrupts the first board request after login.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await fetcher(API + path, { headers: { Authorization: "Bearer " + current.access, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10000) });
+        if (response.status < 500 || attempt === 1) break;
+        await response.body?.cancel();
+      } catch (error) {
+        if (attempt === 0) continue;
+        const code = safeCode(error.cause?.code || error.code || error.name);
+        console.warn("Pinterest API connection failed", code || "network error");
+        throw new HttpError(502, `Wishlist.exe could not reach Pinterest${code ? ` (${code})` : ""}. Retry loading your boards.`);
+      }
+    }
+    const result = await response.json().catch(() => null);
     if (response.status === 401) {
       connections.delete(session(req));
       throw new HttpError(401, "Your Pinterest connection expired. Connect again to browse your boards.");
     }
-    if (response.status === 403) throw new HttpError(403, "Pinterest denied access. Check the approved app permissions or choose another public board.");
-    if (!response.ok) throw new HttpError(response.status === 429 ? 429 : 502, "Pinterest could not load your pins. Reconnect or try again later.");
-    return response.json();
+    if (!response.ok) {
+      const code = safeCode(result?.code);
+      const detail = `HTTP ${response.status}${code ? `, Pinterest code ${code}` : ""}`;
+      console.warn("Pinterest API rejected a read request", detail);
+      if (response.status === 403) throw new HttpError(403, `Pinterest denied board or Pin access (${detail}). Check your app permissions or choose another public board.`);
+      if (response.status === 429) throw new HttpError(429, `Pinterest's API request limit was reached (${detail}). Try again later.`);
+      throw new HttpError(502, `Pinterest could not load your boards or Pins (${detail}). Retry loading them.`);
+    }
+    if (!result || typeof result !== "object" || Array.isArray(result)) {
+      console.warn("Pinterest API returned an unexpected response", response.status);
+      throw new HttpError(502, "Pinterest returned an unexpected response. Retry loading your boards.");
+    }
+    return result;
+  }
+
+  function pinResults(result) {
+    if (result.items == null) return [];
+    if (!Array.isArray(result.items)) throw new HttpError(502, "Pinterest returned an unexpected board or Pin list. Retry loading it.");
+    return result.items.filter(Boolean);
   }
   function pagination(req) {
     const params = new URLSearchParams({ page_size: "30" });
@@ -139,9 +176,9 @@ export function registerPinterest(app, { requireOwner, origin, limiter, config =
     const state = typeof req.query.state === "string" ? req.query.state : "";
     const pending = states.get(state);
     states.delete(state);
-    if (!enabled || !req.owner || !pending || pending.session !== session(req)) return redirect(res, "error");
+    if (!enabled || !req.owner || !pending || pending.session !== session(req)) return redirect(res, "session-expired");
     if (req.query.error === "access_denied") return redirect(res, "cancelled");
-    if (typeof req.query.code !== "string") return redirect(res, "error");
+    if (typeof req.query.code !== "string") return redirect(res, "authorization-error");
     try {
       const response = await fetcher(API + "/oauth/token", {
         method: "POST",
@@ -149,15 +186,25 @@ export function registerPinterest(app, { requireOwner, origin, limiter, config =
         body: new URLSearchParams({ grant_type: "authorization_code", code: req.query.code, redirect_uri: callback }),
         redirect: "error", signal: AbortSignal.timeout(10000),
       });
-      const result = await response.json();
-      if (!response.ok || typeof result.access_token !== "string") return redirect(res, "error");
+      const result = await response.json().catch(() => null);
+      if (!response.ok || typeof result?.access_token !== "string") {
+        const code = safeCode(result?.code || result?.error);
+        console.warn("Pinterest OAuth token exchange failed", response.status, code || "");
+        return redirect(res, response.status === 401 || result?.error === "invalid_client" ? "credentials-error" : "token-error");
+      }
+      if (typeof result.scope === "string" && expectedScopes.split(",").some(scope => !result.scope.split(/[\s,]+/).includes(scope))) {
+        return redirect(res, "scope-error");
+      }
       // Use a short-lived connection for this browsing session. No refresh
       // token or Pinterest password is stored on the NAS.
       const seconds = Number(result.expires_in);
       const duration = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, 3600) : 3600;
       connections.set(session(req), { access: result.access_token, expires: Date.now() + duration * 1000, pins: new Map() });
       redirect(res, "connected");
-    } catch { redirect(res, "error"); }
+    } catch (error) {
+      console.warn("Pinterest OAuth connection failed", safeCode(error.cause?.code || error.code || error.name));
+      redirect(res, "network-error");
+    }
   });
 
   app.post("/api/pinterest/disconnect", requireOwner, (req, res) => {
@@ -171,7 +218,7 @@ export function registerPinterest(app, { requireOwner, origin, limiter, config =
     const params = pagination(req);
     params.set("privacy", "PUBLIC");
     const result = await pinterestRequest(req, "/boards?" + params, current);
-    const boards = (result.items || []).filter(board => validId(board.id) && board.privacy === "PUBLIC")
+    const boards = pinResults(result).filter(board => validId(board.id) && board.privacy === "PUBLIC")
       .map(board => ({ id: board.id, name: clean(board.name, 100), image: imageUrl(board.media?.image_cover_url) }));
     res.json({ boards, bookmark: typeof result.bookmark === "string" ? result.bookmark : null });
   });
@@ -182,7 +229,7 @@ export function registerPinterest(app, { requireOwner, origin, limiter, config =
     const board = await pinterestRequest(req, "/boards/" + req.params.id, current);
     if (board.privacy !== "PUBLIC") throw new HttpError(403, "Choose a public Pinterest board to share pins.");
     const result = await pinterestRequest(req, "/boards/" + req.params.id + "/pins?" + pagination(req), current);
-    const pins = (result.items || []).map(normalizePin).filter(Boolean);
+    const pins = pinResults(result).map(normalizePin).filter(Boolean);
     for (const pin of pins) {
       const existing = current.pins.get(pin.id);
       if (existing?.color && !pin.color) pin.color = existing.color;

@@ -11,9 +11,12 @@ export async function api(path, { method = "GET", body, signal } = {}) {
     method, signal, credentials: "same-origin", cache: "no-store",
     ...(body !== undefined ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
   });
-  const result = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, result.error || "Please try again.", result);
-  return result;
+  const result = await res.json().catch(() => null);
+  const pinterest = path.startsWith("/pinterest/");
+  const fallback = pinterest ? `Wishlist.exe received an unexpected response (HTTP ${res.status}). Retry loading your Pinterest boards.` : "Please try again.";
+  if (!res.ok) throw new ApiError(res.status, result?.error || fallback, result || {});
+  if (pinterest && (!result || typeof result !== "object")) throw new ApiError(res.status, fallback);
+  return result || {};
 }
 
 export const photoUrl = id => id ? (id.startsWith("/demo/") ? id : "/api/images/" + encodeURIComponent(id)) : "";

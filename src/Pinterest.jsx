@@ -53,7 +53,16 @@ export default function Pinterest({ list, update, setEditor }) {
   useEffect(() => {
     const url = new URL(location.href);
     const outcome = url.searchParams.get("pinterest");
-    if (outcome === "error") setError("Pinterest could not complete the connection. Check your app credentials and redirect URI, then try again.");
+    const connectionErrors = {
+      error: "Pinterest could not complete the connection. Check the app credentials and redirect URI, then try again.",
+      "session-expired": "The Pinterest sign-in session expired. Return to wishlist.exe and click Connect again.",
+      "authorization-error": "Pinterest did not complete authorization. Try connecting again and approve the requested permissions.",
+      "credentials-error": "Pinterest rejected the configured app credentials. Check the App ID and App secret in the NAS configuration.",
+      "token-error": "Pinterest could not exchange the authorization code. Verify the redirect URI and try connecting again.",
+      "scope-error": "Pinterest did not grant both board and Pin permissions. Check the app's approved access and reconnect.",
+      "network-error": "Wishlist.exe could not reach Pinterest during sign-in. Try connecting again.",
+    };
+    if (connectionErrors[outcome]) setError(connectionErrors[outcome]);
     if (outcome === "cancelled") setMessage("Pinterest connection cancelled. You can connect whenever you're ready.");
     if (outcome) {
       url.searchParams.delete("pinterest");
@@ -69,7 +78,14 @@ export default function Pinterest({ list, update, setEditor }) {
   async function loadBoards(next = "") {
     setBusy(true); setError("");
     try {
-      const result = await api("/pinterest/boards" + (next ? "?bookmark=" + encodeURIComponent(next) : ""));
+      const path = "/pinterest/boards" + (next ? "?bookmark=" + encodeURIComponent(next) : "");
+      let result;
+      try { result = await api(path); }
+      catch (err) {
+        // A transient gateway error can occur immediately after the OAuth redirect.
+        if (![502, 503, 504].includes(err.status) || err.body?.error) throw err;
+        result = await api(path);
+      }
       setBoards(old => next ? [...old, ...result.boards.filter(value => !old.some(item => item.id === value.id))] : result.boards);
       setBoardBookmark(result.bookmark);
     } catch (err) { handleError(err); }
@@ -179,7 +195,7 @@ export default function Pinterest({ list, update, setEditor }) {
     <p className="field-hint">Learn how your connection and Pin data are handled in the <a className="subtle-link" href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</p>
     <Message error>{error}</Message><Message>{message}</Message>
     {status?.connected && <div className="pin-library">
-      <div className="board-list"><h3>Public boards</h3>{boards.map(value => <button type="button" key={value.id} className={board === value.id ? "active" : ""} disabled={busy} onClick={() => loadPins(value.id)}>{value.image ? <img src={value.image} alt=""/> : <Pin size={17}/>}<span>{value.name}</span></button>)}{!boards.length && !busy && <p className="field-hint">No public boards found. Check that your inspiration board is public on Pinterest.</p>}{boardBookmark && <Button variant="secondary" disabled={busy} onClick={() => loadBoards(boardBookmark)}>More boards</Button>}</div>
+      <div className="board-list"><div className="pin-board-heading"><h3>Public boards</h3><button className="subtle-link" type="button" disabled={busy} onClick={() => loadBoards()}>Reload</button></div>{boards.map(value => <button type="button" key={value.id} className={board === value.id ? "active" : ""} disabled={busy} onClick={() => loadPins(value.id)}>{value.image ? <img src={value.image} alt=""/> : <Pin size={17}/>}<span>{value.name}</span></button>)}{!boards.length && !busy && <p className="field-hint">{error ? "Retry loading boards above." : "No public boards found. Check that your inspiration board is public on Pinterest."}</p>}{boardBookmark && <Button variant="secondary" disabled={busy} onClick={() => loadBoards(boardBookmark)}>More boards</Button>}</div>
       <div className="pin-results">
         <div className="pin-toolbar"><h3>{boards.find(value => value.id === board)?.name || "Choose a board"}</h3>{board && <select aria-label="Filter gift suggestions" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All Pins</option><option value="gifts">Gift suggestions only</option>{giftTypes.map(type => <option key={type}>{type}</option>)}</select>}</div>
         {selected.length > 0 && <div className="pin-import">

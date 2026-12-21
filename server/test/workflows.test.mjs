@@ -284,6 +284,63 @@ test("Pinterest Trial previews colors from public Pin images and identifies spec
   }, { pinterestConfig: { clientId: "test", clientSecret: "test", importApproved: false, imageFetcher: mockImages }, pinterestFetch: mocked });
 });
 
+test("Pinterest board loading retries transient failures and reports actionable provider errors", async () => {
+  let mode = "transient";
+  let requests = 0;
+  const mocked = async url => {
+    if (url.endsWith("/oauth/token")) {
+      if (mode === "credentials") return Response.json({ error: "invalid_client" }, { status: 401 });
+      if (mode === "scope") return Response.json({ access_token: "fake", scope: "boards:read" });
+      return Response.json({ access_token: "fake", expires_in: 3600, scope: "boards:read pins:read" });
+    }
+    if (url.includes("/boards?")) {
+      requests++;
+      if (mode === "down" || (mode === "transient" && requests === 1)) throw new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } });
+      if (mode === "malformed") return new Response("<html>Gateway error</html>", { headers: { "content-type": "text/html" } });
+      if (mode === "permissions") return Response.json({ code: 17 }, { status: 403 });
+      if (mode === "expired") return Response.json({ code: 2 }, { status: 401 });
+      return Response.json({ items: [{ id: "10", privacy: "PUBLIC", name: "Gift ideas" }] });
+    }
+    throw new Error("Unexpected mocked request");
+  };
+  await setup(async client => {
+    const owner = client();
+    await owner("/auth/draft", "POST", { displayName: "Board check" });
+    async function authorize() {
+      const connect = await owner("/pinterest/connect", "POST");
+      const state = new URL(connect.body.url).searchParams.get("state");
+      const callback = await owner("/pinterest/callback?code=fake&state=" + state, "GET", undefined, { redirect: "manual" });
+      return callback.headers.get("location");
+    }
+    assert.equal(await authorize(), "/studio?pinterest=connected");
+    const recovered = await owner("/pinterest/boards");
+    assert.equal(recovered.status, 200);
+    assert.equal(requests, 2);
+    assert.equal(recovered.body.boards[0].name, "Gift ideas");
+    mode = "down";
+    const down = await owner("/pinterest/boards");
+    assert.equal(down.status, 502);
+    assert.match(down.body.error, /ENOTFOUND/);
+    assert.equal((await owner("/pinterest/status")).body.connected, true);
+    mode = "malformed";
+    const malformed = await owner("/pinterest/boards");
+    assert.equal(malformed.status, 502);
+    assert.match(malformed.body.error, /unexpected response/);
+    mode = "permissions";
+    const forbidden = await owner("/pinterest/boards");
+    assert.equal(forbidden.status, 403);
+    assert.match(forbidden.body.error, /Pinterest code 17/);
+    mode = "expired";
+    assert.equal((await owner("/pinterest/boards")).status, 401);
+    assert.equal((await owner("/pinterest/status")).body.connected, false);
+    mode = "credentials";
+    assert.equal(await authorize(), "/studio?pinterest=credentials-error");
+    mode = "scope";
+    assert.equal(await authorize(), "/studio?pinterest=scope-error");
+    assert.equal((await owner("/pinterest/status")).body.connected, false);
+  }, { pinterestConfig: { clientId: "test", clientSecret: "test" }, pinterestFetch: mocked });
+});
+
 test("product previews reject private and reserved addresses and extract real metadata", async () => {
   const { publicIPv4, extractProduct } = await import("../product.mjs");
   for (const address of ["127.0.0.1","10.1.2.3","192.168.1.4","169.254.169.254","172.16.3.4","100.64.0.1","198.18.0.1","203.0.113.5","224.0.0.1"]) assert.equal(publicIPv4(address),false);
