@@ -40,12 +40,33 @@ Tests cover owner privacy, anonymous claims and undo, duplicate reservations, pu
 
 The Docker image serves the React app and its Express API together. SQLite and photos are stored in the persistent `/app/data` volume. Keep the data volume when recreating the container.
 
-Add the new service to the existing UGOS Docker project (on the same network as the existing Cloudflare connector). Once the repository is published, the service can use its Git URL as the build context:
+Add the new service to the existing UGOS Docker project on the same network as the Cloudflare connector. The UGOS builder may lack Git, so use a local build context and install Git inside the image before cloning the public repository. This follows the inline Dockerfile setup used by the other NAS apps.
 
 ~~~yaml
   wishlist:
     build:
-      context: https://github.com/isaacolivamoreno/wishlist.exe.git#main
+      context: .
+      dockerfile_inline: |
+        FROM node:24-bookworm-slim AS base
+        RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+        WORKDIR /app
+
+        FROM base AS build
+        RUN git clone --depth 1 --branch main https://github.com/isaacolivamoreno/wishlist.exe.git .
+        RUN npm ci --no-audit --no-fund && npm run build
+
+        FROM base
+        ENV NODE_ENV=production PORT=8080
+        COPY --from=build /app/package.json /app/package-lock.json ./
+        RUN npm ci --omit=dev --no-audit --no-fund
+        COPY --from=build /app/dist ./dist
+        COPY --from=build /app/server ./server
+        COPY --from=build /app/shared ./shared
+        RUN mkdir -p /app/data /app/releases && chown -R node:node /app
+        USER node
+        EXPOSE 8080
+        HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD node -e "fetch('http://127.0.0.1:8080/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        CMD ["node","server/supervisor.mjs"]
     environment:
       APP_ORIGIN: https://wishlist.isaacoliva.io
       DATABASE_PATH: /app/data/wishlist.sqlite
@@ -57,7 +78,7 @@ Add the new service to the existing UGOS Docker project (on the same network as 
     stop_grace_period: 25s
 ~~~
 
-Add `wishlist-data:` to the existing top-level `volumes:` section. In the existing Cloudflare tunnel, add the public hostname `wishlist.isaacoliva.io` with the service URL `http://wishlist:8080`. Leave the other applications' services and volumes in place. The new app uses its own database and owner sessions.
+Add `wishlist-data:` to the existing top-level `volumes:` section. In the existing Cloudflare tunnel, add the public hostname `wishlist.isaacoliva.io` with service type HTTP and the address `wishlist:8080`. Leave the other applications' services and volumes in place. The new app uses its own database and owner sessions. Use a no-cache rebuild when updating the inline Dockerfile or the updater itself so the image contains the latest repository revision.
 
 After recreating the service, check `https://wishlist.isaacoliva.io/api/health` for `ok: true` and the active revision.
 
