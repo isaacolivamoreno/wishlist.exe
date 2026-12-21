@@ -45,6 +45,7 @@ export const fonts = [
 ];
 export const defaultTheme = { id: "linen", accent: themes[0].accent, secondary: themes[0].secondary, layout: "grid", font: "auto" };
 export const minimumPasswordLength = 8;
+export const draftSessionDays = 7;
 export const defaultItem = { name: "", kind: "Gift idea", category: "Other", price: "", budget: "any", description: "", store: "", note: "", url: "", image: "", pin: null, priority: false };
 
 export function priceLabel(amount, currency) {
@@ -99,13 +100,23 @@ const suggestions = [
   { match: ["Plants"], name: "A small plant or beautiful planter", category: "Home & living", budget: "low", description: "Something green for my space." },
   { match: ["Gaming", "Film"], name: "A game or movie night", category: "Experiences", kind: "Experience", description: "Something fun to enjoy together.", budget: "mid" },
   { match: ["Fashion"], name: "A piece from a favorite shop", category: "Clothing & style", description: "Check my style and sizing notes first.", budget: "mid" },
+  { match: ["Home projects"], name: "Something useful for a home project", category: "Home & living", description: "A small tool, storage solution or material for my next project.", budget: "mid" },
+  { match: ["Collecting"], name: "A fun addition to my collection", category: "Art & hobbies", description: "Ask what I already have before choosing.", budget: "any" },
   { match: ["Experiences", "Travel"], name: "An experience to look forward to", category: "Experiences", kind: "Experience", description: "A class, a meal, a museum or a day out.", budget: "any" },
   { match: ["Practical things"], name: "An everyday upgrade", category: "Other", description: "See my notes about things I could use.", budget: "any" },
   { match: ["Gift cards"], name: "A gift card to a favorite place", category: "Other", description: "Check my favorite brands and places.", budget: "any" },
   { match: ["Handmade gifts"], name: "Something you made", category: "Art & hobbies", description: "A personal, handmade surprise.", budget: "any" },
+  { match: ["Secondhand finds"], name: "A secondhand treasure", category: "Other", description: "Something with character from a thrift shop or local market.", budget: "low" },
+  { match: ["Sentimental gifts"], name: "A note or keepsake", category: "Other", description: "Something that reminds you of a memory we share.", budget: "low" },
+  { match: ["Surprise me"], name: "A little surprise you think I'd love", category: "Other", description: "Use my interests as inspiration.", budget: "any" },
 ];
 
 export function suggestedGifts(profile) {
   const selected = new Set([profile.drink, ...profile.hobbies, ...profile.giftTypes]);
   return suggestions.filter(item => item.match.some(value => selected.has(value))).map(({ match, ...item }) => ({ ...defaultItem, ...item }));
+}
+
+export function quickGiftSuggestions(profile) {
+  const matches = suggestedGifts(profile);
+  return matches.length ? matches : suggestedGifts({ ...profile, giftTypes: ["Practical things", "Experiences", "Handmade gifts", "Gift cards"] });
 }

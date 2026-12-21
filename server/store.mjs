@@ -19,6 +19,7 @@ export function openStore(filename) {
       theme TEXT NOT NULL,
       published INTEGER NOT NULL DEFAULT 0,
       guest INTEGER NOT NULL DEFAULT 0,
+      draft INTEGER NOT NULL DEFAULT 0,
       onboarded INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL
     );
@@ -83,6 +84,9 @@ export function openStore(filename) {
   `);
   if (!db.prepare("PRAGMA table_info(accounts)").all().some(column => column.name === "guest")) {
     db.exec("ALTER TABLE accounts ADD COLUMN guest INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!db.prepare("PRAGMA table_info(accounts)").all().some(column => column.name === "draft")) {
+    db.exec("ALTER TABLE accounts ADD COLUMN draft INTEGER NOT NULL DEFAULT 0");
   }
   for (const name of ["store", "note"]) {
     if (!db.prepare("PRAGMA table_info(items)").all().some(column=>column.name===name)) db.exec("ALTER TABLE items ADD COLUMN " + name + " TEXT NOT NULL DEFAULT ''");

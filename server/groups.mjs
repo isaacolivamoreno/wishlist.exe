@@ -67,12 +67,13 @@ export function registerGroups(app, { db, requireOwner, startSession, ownerData,
       title: JSON.parse(row.profile).title || row.first_name + "'s wishlist",
       published: Boolean(row.published), isMe: row.id === owner?.id,
     }));
-    return { name: group.name, handle: group.handle, members, isMember: Boolean(owner && membership.get(group.id, owner.id)), isOwner: group.owner_id === owner?.id, signedIn: Boolean(owner), guest: Boolean(owner?.guest) };
+    return { name: group.name, handle: group.handle, members, isMember: Boolean(owner && membership.get(group.id, owner.id)), isOwner: group.owner_id === owner?.id, signedIn: Boolean(owner), guest: Boolean(owner?.guest), draft: Boolean(owner?.draft) };
   }
 
   app.get("/api/groups/:handle", (req, res) => res.json({ group: groupJson(getGroup(req.params.handle), req.owner) }));
 
   app.post("/api/groups", joinLimit, groupLimit, (req, res) => {
+    if (req.owner?.draft) throw new HttpError(403, "Save your personal wishlist as an account before adding it to a group.");
     const body = object(req.body);
     const groupDetails = groupName(body.name);
     const names = memberName(body);
@@ -94,6 +95,7 @@ export function registerGroups(app, { db, requireOwner, startSession, ownerData,
   });
 
   app.post("/api/groups/:handle/join", joinLimit, groupLimit, (req, res) => {
+    if (req.owner?.draft) throw new HttpError(403, "Save your personal wishlist as an account before adding it to a group.");
     const group = getGroup(req.params.handle);
     const names = memberName(object(req.body));
     const row = transaction(db, () => {

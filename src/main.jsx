@@ -50,7 +50,7 @@ function App() {
     setSignedIn(true);
     if (response.recoveryCode) setRecovery(response.recoveryCode);
     const group = sessionStorage.getItem("wishlist-join-group");
-    if(group){sessionStorage.removeItem("wishlist-join-group");navigate("/g/"+group);}else navigate("/studio");
+    if(group && !response.list.draft){sessionStorage.removeItem("wishlist-join-group");navigate("/g/"+group);}else{sessionStorage.removeItem("wishlist-join-group");navigate("/studio");}
   }
   function groupCreated(result) { setInitialList(result.list);setSignedIn(true);navigate(result.newGroup?"/g/"+result.group.handle:"/studio"); }
   function loggedOut() {
@@ -60,7 +60,7 @@ function App() {
   }
   let view;
   if (path === "/studio") view = <Studio initialList={initialList} navigate={navigate} onLogout={loggedOut} onUpgradeAccount={authenticated}/>;
-  else if (path === "/create" || path === "/login" || path === "/recover") view = <Auth key={path} mode={path.slice(1)} navigate={navigate} onAuthenticated={authenticated}/>;
+  else if (path === "/create" || path === "/login" || path === "/recover") view = <Auth key={path} mode={path.slice(1)} navigate={navigate} onAuthenticated={authenticated} draftTheme={siteTheme}/>;
   else if (path === "/privacy") view = <Privacy navigate={navigate}/>;
   else if (path === "/groups/new") view = <CreateGroup navigate={navigate} onGroupCreated={groupCreated}/>;
   else if (path === "/groups") view = <><header className="site-header"><Brand navigate={navigate}/></header><main className="group-page"><GroupFinder navigate={navigate}/></main></>;

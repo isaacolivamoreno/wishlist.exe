@@ -21,15 +21,15 @@ function ThemeMini({ preset, active = false, onClick }) {
 export default function Home({ navigate, signedIn, preset, onThemeChange }) {
   const theme = { ...defaultTheme, id: preset.id, accent: preset.accent, secondary: preset.secondary };
   return <div className="home">
-    <header className="site-header"><Brand navigate={navigate} /><nav aria-label="Main navigation"><a href="/groups" onClick={event=>{event.preventDefault();navigate("/groups");}}>Find a group</a><a href="/example" onClick={event => { event.preventDefault(); navigate("/example"); }}>Example list</a><Button variant="quiet" onClick={() => navigate(signedIn ? "/studio" : "/login")}>{signedIn ? "My dashboard" : "Log in"}</Button><Button onClick={() => navigate(signedIn ? "/studio" : "/groups/new")}>{signedIn ? "My wishlist" : "Create group"} <ArrowRight size={16} /></Button></nav></header>
+    <header className="site-header"><Brand navigate={navigate} /><nav aria-label="Main navigation"><a href="/groups" onClick={event=>{event.preventDefault();navigate("/groups");}}>Find a group</a><a href="/example" onClick={event => { event.preventDefault(); navigate("/example"); }}>Example list</a><Button variant="quiet" onClick={() => navigate(signedIn ? "/studio" : "/login")}>{signedIn ? "My dashboard" : "Log in"}</Button><Button onClick={() => navigate(signedIn ? "/studio" : "/create")}>{signedIn ? "My wishlist" : "Create wishlist"} <ArrowRight size={16} /></Button></nav></header>
     <main className="home-main">
       <section className="home-hero">
         <div className="hero-copy">
           <p className="home-eyebrow">wishlist.exe / create a list</p>
           <h1>Your wishlist.<br/>Your style.</h1>
-          <p>Make a personalized wishlist or create a group for friends and family. Add the things you love and keep gifts a surprise.</p>
-          <div className="hero-actions"><Button onClick={() => navigate("/groups/new")}>Create a group <ArrowRight size={18}/></Button><Button variant="secondary" onClick={() => navigate(signedIn ? "/studio" : "/create")}>{signedIn ? "Open my wishlist" : "Personal wishlist"} <ArrowRight size={16}/></Button><button className="subtle-link" onClick={()=>navigate("/groups")}>Find my group</button></div>
-          <p className="hero-foot"><span><Check size={15} /> Free to create</span><span><EyeOff size={16} /> No gift spoilers</span></p>
+          <p>Make a wishlist in minutes, with gift ideas inspired by your interests. Customize it at your own pace or share a group with your friends and family.</p>
+          <div className="hero-actions"><Button onClick={() => navigate(signedIn ? "/studio" : "/create")}>{signedIn ? "Open my wishlist" : "Create my wishlist"} <ArrowRight size={18}/></Button><Button variant="secondary" onClick={() => navigate("/groups/new")}>Create a group <ArrowRight size={16}/></Button><button className="subtle-link" onClick={()=>navigate("/groups")}>Find my group</button></div>
+          <p className="hero-foot"><span><Check size={15} /> Start without an account</span><span><EyeOff size={16} /> No gift spoilers</span></p>
         </div>
         <div className="hero-preview">
           <div className="preview-window">

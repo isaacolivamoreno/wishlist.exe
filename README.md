@@ -7,6 +7,8 @@ A shared, customizable wishlist app for gift-giving groups and individual lists.
 - Create or join a group using a name, with no password required on the device where a guest joins.
 - Share a group link so everyone can find a person and claim a gift anonymously.
 - Save a guest wishlist as a reusable account with a unique username and password, preserving its gifts and group memberships.
+- Start a private personal draft before signing up, then create an account when ready to save or share it. Drafts expire after seven days.
+- Build a quick wishlist from optional interests, gift preferences and drink choices, with a selectable set of suggested gift ideas. Full customization is available afterwards.
 - Create a personal wishlist with a permanent sharing link, or join several groups with the same list.
 - Customize a theme, accent colors, headline font, card layout, moodboard and favorite color swatches.
 - Answer optional prompts about routines, interests, gift preferences, sizes and style. Music lovers can link their Discogs collection or wantlist.

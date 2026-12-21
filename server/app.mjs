@@ -6,7 +6,7 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
-import { defaultProfile, defaultTheme } from "../shared/model.js";
+import { defaultProfile, defaultTheme, draftSessionDays, quickGiftSuggestions } from "../shared/model.js";
 import { openStore, transaction } from "./store.mjs";
 import { pinterestImportApproved, registerPinterest } from "./pinterest.mjs";
 import { registerGroups } from "./groups.mjs";
@@ -55,7 +55,7 @@ function profileJson(row) {
 function listJson(row, items) {
   return {
     slug: row.slug, profile: profileJson(row), theme: { ...defaultTheme, ...JSON.parse(row.theme) },
-    published: Boolean(row.published), onboarded: Boolean(row.onboarded), guest: Boolean(row.guest), items,
+    published: Boolean(row.published), onboarded: Boolean(row.onboarded), guest: Boolean(row.guest), draft: Boolean(row.draft), items,
   };
 }
 
@@ -117,16 +117,43 @@ export function createApp({
   const ownerData = row => listJson(row, getItems.all(row.id).map(itemJson));
   const ownsImage = account => id => Boolean(getImage.get(id, account.id));
   const approvedPinImports = pinterestImportApproved(pinterestConfig);
+  const removeExpiredDrafts = db.prepare(`
+    DELETE FROM accounts WHERE draft = 1 AND NOT EXISTS (
+      SELECT 1 FROM sessions WHERE account_id = accounts.id AND expires > ?
+    )
+  `);
+  let lastDraftCleanup = 0;
+  function cleanupDrafts() {
+    const now = Date.now();
+    if (now - lastDraftCleanup < 3600000) return;
+    removeExpiredDrafts.run(now);
+    lastDraftCleanup = now;
+  }
+  cleanupDrafts();
   function checkPinImport(pin, existingPins = []) {
     if (approvedPinImports || !pin || (!pin.image && !pin.color)) return;
     if (existingPins.some(existing => existing?.id === pin.id && existing.image === pin.image && existing.color === pin.color)) return;
     throw new HttpError(403, "Connected Pinterest imports are awaiting approval. You can add a public Pin link manually.");
   }
+  function validatedProfile(row, value) {
+    const validated = profile(value, ownsImage(row));
+    const existingPins = profileJson(row).mood.map(photo => photo.pin);
+    for (const photo of validated.mood) checkPinImport(photo.pin, existingPins);
+    return validated;
+  }
+  function insertGift(row, gift) {
+    const id = randomUUID();
+    db.prepare(`
+      INSERT INTO items (id, account_id, name, kind, category, price, budget, description, store, note, url, image_id, pin, priority, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, row.id, gift.name, gift.kind, gift.category, gift.price, gift.budget, gift.description, gift.store, gift.note, gift.url, gift.image || null, gift.pin ? JSON.stringify(gift.pin) : null, Number(gift.priority), Date.now());
+    return id;
+  }
 
   function startSession(row, res) {
     const secret = token();
     db.prepare("DELETE FROM sessions WHERE expires <= ?").run(Date.now());
-    const days = row.guest ? 365 : 30;
+    const days = row.draft ? draftSessionDays : row.guest ? 365 : 30;
     db.prepare("INSERT INTO sessions (token_hash, account_id, expires) VALUES (?, ?, ?)").run(hash(secret), row.id, Date.now() + days * DAY);
     res.cookie(OWNER_COOKIE, secret, cookieSettings(secure, days));
   }
@@ -139,6 +166,7 @@ export function createApp({
   }
 
   app.use("/api", (req, _res, next) => {
+    cleanupDrafts();
     const secret = req.cookies[OWNER_COOKIE];
     if (validToken(secret)) {
       req.owner = db.prepare(`
@@ -161,6 +189,25 @@ export function createApp({
   app.get("/api/health", (_req, res) => {
     db.prepare("SELECT 1").get();
     res.json({ ok: true, ...(process.env.WISHLIST_REVISION ? { revision: process.env.WISHLIST_REVISION } : {}) });
+  });
+
+  app.post("/api/auth/draft", signupLimit, (req, res) => {
+    if (req.owner) return res.json({ list: ownerData(req.owner) });
+    const body = object(req.body);
+    const name = text(body.displayName, 60, "Your name", true);
+    const draftTheme = body.theme === undefined ? defaultTheme : theme(body.theme);
+    const id = randomUUID();
+    const handle = "guest-" + randomBytes(12).toString("hex");
+    const row = transaction(db, () => {
+      db.prepare(`
+        INSERT INTO accounts (id, slug, password_hash, recovery_hash, profile, theme, guest, draft, published, created_at)
+        VALUES (?, ?, '', '', ?, ?, 1, 1, 0, ?)
+      `).run(id, handle, JSON.stringify({ ...defaultProfile, displayName: name }), JSON.stringify(draftTheme), Date.now());
+      const created = accountById.get(id);
+      startSession(created, res);
+      return created;
+    });
+    res.status(201).json({ list: ownerData(row) });
   });
 
   app.post("/api/auth/register", signupLimit, async (req, res) => {
@@ -232,7 +279,7 @@ export function createApp({
     let row;
     try {
       row = transaction(db, () => {
-        const result = db.prepare("UPDATE accounts SET slug = ?, password_hash = ?, recovery_hash = ?, guest = 0 WHERE id = ? AND guest = 1")
+        const result = db.prepare("UPDATE accounts SET slug = ?, password_hash = ?, recovery_hash = ?, guest = 0, draft = 0 WHERE id = ? AND guest = 1")
           .run(handle, hashed, hash(recoveryCode), req.owner.id);
         if (!result.changes) throw new HttpError(409, "This account is already set up.");
         db.prepare("DELETE FROM sessions WHERE account_id = ?").run(req.owner.id);
@@ -256,19 +303,38 @@ export function createApp({
   app.patch("/api/me", requireOwner, (req, res) => {
     const body = object(req.body);
     const row = req.owner;
-    let nextProfile = row.profile;
-    if (body.profile !== undefined) {
-      const validated = profile(body.profile, ownsImage(row));
-      const existingPins = profileJson(row).mood.map(photo => photo.pin);
-      for (const photo of validated.mood) checkPinImport(photo.pin, existingPins);
-      nextProfile = JSON.stringify(validated);
-    }
+    const nextProfile = body.profile === undefined ? row.profile : JSON.stringify(validatedProfile(row, body.profile));
     const nextTheme = body.theme === undefined ? row.theme : JSON.stringify(theme(body.theme));
+    if (row.draft && body.published === true) throw new HttpError(403, "Create an account to publish and share your wishlist.");
     const published = body.published === undefined ? row.published : Number(body.published === true);
     const onboarded = body.onboarded === undefined ? row.onboarded : Number(body.onboarded === true);
     db.prepare("UPDATE accounts SET profile = ?, theme = ?, published = ?, onboarded = ? WHERE id = ?")
       .run(nextProfile, nextTheme, published, onboarded, row.id);
     res.json({ list: ownerData(accountById.get(row.id)) });
+  });
+
+  app.post("/api/me/quick-setup", requireOwner, (req, res) => {
+    const row = req.owner;
+    const body = object(req.body);
+    const nextProfile = validatedProfile(row, body.profile);
+    const nextTheme = body.theme === undefined ? row.theme : JSON.stringify(theme(body.theme));
+    const suggestions = new Map(quickGiftSuggestions(nextProfile).map(gift => [gift.name, gift]));
+    if (!Array.isArray(body.selectedGifts) || body.selectedGifts.length > suggestions.size ||
+        body.selectedGifts.some(name => !suggestions.has(name))) {
+      throw new HttpError(400, "Choose gift ideas from your suggestions.");
+    }
+    const existing = getItems.all(row.id);
+    const existingNames = new Set(existing.map(gift => gift.name.toLocaleLowerCase()));
+    const gifts = [...new Set(body.selectedGifts)]
+      .filter(name => !existingNames.has(name.toLocaleLowerCase()))
+      .map(name => item(suggestions.get(name), ownsImage(row)));
+    if (existing.length + gifts.length > 150) throw new HttpError(400, "Your wishlist can hold up to 150 gifts.");
+    transaction(db, () => {
+      db.prepare("UPDATE accounts SET profile = ?, theme = ?, onboarded = 1 WHERE id = ?")
+        .run(JSON.stringify(nextProfile), nextTheme, row.id);
+      for (const gift of gifts) insertGift(row, gift);
+    });
+    res.json({ list: ownerData(accountById.get(row.id)), added: gifts.length });
   });
 
   app.delete("/api/me", requireOwner, authLimit, async (req, res) => {
@@ -292,11 +358,7 @@ export function createApp({
     if (getItems.all(req.owner.id).length >= 150) throw new HttpError(400, "Your wishlist can hold up to 150 gifts.");
     const gift = item(req.body, ownsImage(req.owner));
     checkPinImport(gift.pin);
-    const id = randomUUID();
-    db.prepare(`
-      INSERT INTO items (id, account_id, name, kind, category, price, budget, description, store, note, url, image_id, pin, priority, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, req.owner.id, gift.name, gift.kind, gift.category, gift.price, gift.budget, gift.description, gift.store, gift.note, gift.url, gift.image || null, gift.pin ? JSON.stringify(gift.pin) : null, Number(gift.priority), Date.now());
+    const id = insertGift(req.owner, gift);
     res.status(201).json({ item: itemJson(db.prepare("SELECT * FROM items WHERE id = ?").get(id)) });
   });
 

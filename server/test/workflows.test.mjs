@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../app.mjs";
 import { openStore } from "../store.mjs";
-import { defaultItem, defaultProfile, defaultTheme } from "../../shared/model.js";
+import { defaultItem, defaultProfile, defaultTheme, quickGiftSuggestions } from "../../shared/model.js";
 import { suggestPinTheme, giftCategory, parsePinLink } from "../../shared/pinterest.js";
 
 async function setup(fn, options = {}) {
@@ -108,6 +108,61 @@ test("account recovery, cross-owner editing, CSRF protection and validated profi
   assert.equal((await client()("/auth/login","POST",{slug:"alex",password:"newpass8"})).status,200);
   assert.equal((await a("/me")).status,401);
   assert.equal((await b("/auth/recover","POST",{slug:"alex",recoveryCode:created.body.recoveryCode,password:"third strong password"})).status,401);
+}));
+
+test("personal drafts support quick setup before registration and stay private until saved and published", async () => setup(async client => {
+  const owner = client(), visitor = client(), groupOwner = client();
+  assert.equal((await groupOwner("/groups", "POST", { name: "Family plans", firstName: "Guest", lastName: "Example" })).status, 201);
+  const draft = await owner("/auth/draft", "POST", { displayName: "Irene", theme: { ...defaultTheme, id: "bloom" } });
+  assert.equal(draft.status, 201);
+  assert.equal(draft.body.list.guest, true);
+  assert.equal(draft.body.list.draft, true);
+  assert.equal(draft.body.list.published, false);
+  const oldSlug = draft.body.list.slug;
+  assert.equal((await owner("/auth/draft", "POST", { displayName: "Different name" })).body.list.slug, oldSlug);
+  assert.equal((await visitor("/lists/" + oldSlug)).status, 404);
+  assert.equal((await owner("/me", "PATCH", { published: true })).status, 403);
+  assert.equal((await owner("/groups/family-plans/join", "POST", { firstName: "Irene", lastName: "Example" })).status, 403);
+  assert.equal((await owner("/groups", "POST", { name: "Another group", firstName: "Irene", lastName: "Example" })).status, 403);
+
+  const profile = { ...defaultProfile, displayName: "Irene", hobbies: ["Music", "Reading"], drink: "Coffee" };
+  const ideas = quickGiftSuggestions(profile).map(gift => gift.name);
+  assert.ok(ideas.length >= 3);
+  const invalid = await owner("/me/quick-setup", "POST", { profile, selectedGifts: ["Invalid suggestion"] });
+  assert.equal(invalid.status, 400);
+  assert.equal((await owner("/me")).body.list.items.length, 0);
+  const quick = await owner("/me/quick-setup", "POST", { profile, selectedGifts: ideas });
+  assert.equal(quick.status, 200);
+  assert.equal(quick.body.added, ideas.length);
+  assert.equal(quick.body.list.onboarded, true);
+  assert.deepEqual(quick.body.list.profile.hobbies, ["Music", "Reading"]);
+  assert.equal((await owner("/me/quick-setup", "POST", { profile, selectedGifts: ideas })).body.added, 0);
+  assert.equal((await visitor("/lists/" + oldSlug)).status, 404);
+
+  const saved = await owner("/auth/upgrade", "POST", { slug: "irene", password: "eight888" });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.list.draft, false);
+  assert.equal(saved.body.list.guest, false);
+  assert.equal(saved.body.list.items.length, ideas.length);
+  assert.equal(saved.body.list.theme.id, "bloom");
+  assert.equal((await visitor("/lists/irene")).status, 404);
+  assert.equal((await owner("/me", "PATCH", { published: true })).status, 200);
+  assert.equal((await visitor("/lists/irene")).body.list.items.length, ideas.length);
+  assert.equal((await owner("/groups/family-plans/join", "POST", { firstName: "Irene", lastName: "Example" })).status, 200);
+}));
+
+test("expired temporary drafts lose editing access and are removed during cleanup", async () => setup(async (client, db) => {
+  const owner = client();
+  const draft = await owner("/auth/draft", "POST", { displayName: "Expiring draft" });
+  assert.equal(draft.status, 201);
+  db.prepare("UPDATE sessions SET expires = ?").run(Date.now() - 1);
+  assert.equal((await owner("/me")).status, 401);
+  const newDraft = await owner("/auth/draft", "POST", { displayName: "New draft" });
+  assert.equal(newDraft.status, 201);
+  assert.notEqual(newDraft.body.list.slug, draft.body.list.slug);
+  createApp({ db, serveDist: false, limits: false });
+  assert.equal(db.prepare("SELECT id FROM accounts WHERE slug = ?").get(draft.body.list.slug), undefined);
+  assert.ok(db.prepare("SELECT id FROM accounts WHERE slug = ?").get(newDraft.body.list.slug));
 }));
 
 test("Pinterest beta manual links, public pin picker, theme suggestions and OAuth flow with mocked provider",async()=>{
