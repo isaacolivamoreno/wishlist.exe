@@ -14,6 +14,7 @@ import { PublicPage } from "./Wishlist.jsx";
 import { api } from "./api.js";
 import { CreateGroup, GroupFinder, GroupPage } from "./Groups.jsx";
 import { Brand } from "./ui.jsx";
+import { WhiteElephantPage } from "./WhiteElephant.jsx";
 import { defaultTheme, themes, themeStyles } from "../shared/model.js";
 
 function App() {
@@ -64,6 +65,7 @@ function App() {
   else if (path === "/privacy") view = <Privacy navigate={navigate}/>;
   else if (path === "/groups/new") view = <CreateGroup navigate={navigate} onGroupCreated={groupCreated}/>;
   else if (path === "/groups") view = <><header className="site-header"><Brand navigate={navigate}/></header><main className="group-page"><GroupFinder navigate={navigate}/></main></>;
+  else if (/^\/g\/[^/]+\/white-elephant$/.test(path)) view = <WhiteElephantPage key={path} handle={decodeURIComponent(path.split("/")[2])} navigate={navigate}/>;
   else if (path.startsWith("/g/")) view = <GroupPage key={path} handle={decodeURIComponent(path.slice(3))} navigate={navigate} onGroupCreated={groupCreated}/>;
   else if (path === "/example") view = <PublicPage key="example" handle="example" example exampleTheme={siteTheme} navigate={navigate}/>;
   else if (path.startsWith("/w/")) view = <PublicPage key={path} handle={decodeURIComponent(path.slice(3))} navigate={navigate}/>;

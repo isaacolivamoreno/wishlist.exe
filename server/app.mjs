@@ -11,6 +11,7 @@ import { openStore, transaction } from "./store.mjs";
 import { pinterestImportApproved, registerPinterest } from "./pinterest.mjs";
 import { registerGroups } from "./groups.mjs";
 import { registerSecretSanta } from "./secret-santa.mjs";
+import { registerWhiteElephant } from "./white-elephant.mjs";
 import sharp from "sharp";
 import { previewProduct, readPublic } from "./product.mjs";
 import { HttpError, object, text, slug, password, profile, theme, item } from "./validation.mjs";
@@ -108,7 +109,13 @@ export function createApp({
       handler: (_req, _res, next) => next(new HttpError(429, message)),
     }) : (_req, _res, next) => next();
   }
-  app.use("/api", limiter(60000, 180, "Too many requests. Wait a moment and try again."));
+  const apiLimit = limiter(60000, 180, "Too many requests. Wait a moment and try again.");
+  // Players on the same party Wi-Fi refresh the shared game board together.
+  const gameViewLimit = limiter(60000, 1200, "Too many game refreshes. Wait a moment and try again.");
+  app.use("/api", (req, res, next) => {
+    const liveGame = req.method === "GET" && /^\/groups\/[^/]+\/white-elephant$/.test(req.path);
+    return (liveGame ? gameViewLimit : apiLimit)(req, res, next);
+  });
   app.use("/api", express.json({ limit: "1100kb" }));
 
   const findAccount = db.prepare("SELECT * FROM accounts WHERE slug = ?");
@@ -479,6 +486,7 @@ export function createApp({
 
   registerGroups(app, { db, requireOwner, startSession, ownerData, signupLimit, limiter });
   registerSecretSanta(app, { db, requireOwner, limiter });
+  registerWhiteElephant(app, { db, requireOwner, limiter });
   const disconnectPinterest = registerPinterest(app, { requireOwner, origin, limiter, config: pinterestConfig, fetcher: pinterestFetch });
 
   app.use("/api", (_req, _res, next) => next(new HttpError(404, "That request could not be found.")));

@@ -82,6 +82,22 @@ export function openStore(filename) {
       guest_hash TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS white_elephants (
+      group_id TEXT PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
+      state TEXT NOT NULL,
+      version TEXT NOT NULL,
+      previous_state TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS white_elephant_players (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL REFERENCES white_elephants(group_id) ON DELETE CASCADE,
+      account_id TEXT REFERENCES accounts(id) ON DELETE SET NULL,
+      name TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      UNIQUE (group_id, account_id)
+    );
+
     CREATE TABLE IF NOT EXISTS secret_santas (
       id TEXT PRIMARY KEY,
       group_id TEXT NOT NULL UNIQUE REFERENCES groups(id) ON DELETE CASCADE,
