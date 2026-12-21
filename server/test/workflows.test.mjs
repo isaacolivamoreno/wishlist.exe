@@ -117,6 +117,7 @@ test("Pinterest beta manual links, public pin picker, theme suggestions and OAut
     await owner("/auth/register","POST",{displayName:"Maya",slug:"maya",password:"a strong password"});
     const status=await owner("/pinterest/status");
     assert.equal(status.body.enabled,true);
+    assert.equal(status.body.importEnabled,true);
     const connect=await owner("/pinterest/connect","POST");
     const state=new URL(connect.body.url).searchParams.get("state");
     const callback=await owner("/pinterest/callback?code=fake&state="+state,"GET",undefined,{redirect:"manual"});
@@ -139,8 +140,25 @@ test("Pinterest beta manual links, public pin picker, theme suggestions and OAut
     assert.equal((await owner("/pinterest/disconnect","POST")).status,200);
     assert.equal((await owner("/pinterest/boards")).status,401);
     assert.deepEqual(parsePinLink("https://www.pinterest.com/pin/12345/"),{id:"12345",image:"",color:""});
-  },{pinterestConfig:{clientId:"test",clientSecret:"test"},pinterestFetch:mocked});
+  },{pinterestConfig:{clientId:"test",clientSecret:"test",importApproved:true},pinterestFetch:mocked});
 });
+
+test("Pinterest trial browsing permits manual references but requires approval for stored Pin metadata", async () => setup(async client => {
+  const owner = client();
+  await owner("/auth/register", "POST", { displayName: "Irene", slug: "irene", password: "a strong password" });
+  const status = await owner("/pinterest/status");
+  assert.equal(status.body.enabled, true);
+  assert.equal(status.body.importEnabled, false);
+  const pin = parsePinLink("https://www.pinterest.com/pin/12345/");
+  const manual = await owner("/me/items", "POST", { ...defaultItem, name: "A gift idea", pin });
+  assert.equal(manual.status, 201);
+  const imported = { ...pin, image: "https://i.pinimg.com/test.jpg", color: "#63623c" };
+  assert.equal((await owner("/me/items", "POST", { ...defaultItem, name: "Imported gift", pin: imported })).status, 403);
+  assert.equal((await owner("/me/items/" + manual.body.item.id, "PATCH", { ...manual.body.item, pin: imported })).status, 403);
+  const profile = { ...defaultProfile, displayName: "Irene", mood: [{ pin, caption: "Inspiration" }] };
+  assert.equal((await owner("/me", "PATCH", { profile })).status, 200);
+  assert.equal((await owner("/me", "PATCH", { profile: { ...profile, mood: [{ pin: imported, caption: "Inspiration" }] } })).status, 403);
+}, { pinterestConfig: { clientId: "test", clientSecret: "test", importApproved: false } }));
 
 test("product previews reject private and reserved addresses and extract real metadata", async () => {
   const { publicIPv4, extractProduct } = await import("../product.mjs");

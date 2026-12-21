@@ -5,6 +5,7 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-https://wishlist.isaacoliva.io}
       PINTEREST_CLIENT_ID: ${PINTEREST_CLIENT_ID:-}
       PINTEREST_CLIENT_SECRET: ${PINTEREST_CLIENT_SECRET:-}
+      PINTEREST_IMPORT_APPROVED: ${PINTEREST_IMPORT_APPROVED:-false}
       DATABASE_PATH: /app/data/wishlist.sqlite
       AUTO_UPDATE: "true"
       UPDATE_INTERVAL: "300"

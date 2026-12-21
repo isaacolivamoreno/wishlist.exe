@@ -40,6 +40,7 @@ export default function Auth({ mode, navigate, onAuthenticated }) {
         <Message error>{error}</Message>
         <Button type="submit" disabled={busy} className="full-width">{busy ? "Please wait…" : create ? "Create my wishlist" : recover ? "Reset password" : "Sign in"} <ArrowRight size={18}/></Button>
         {create && <p className="auth-hint"><ShieldCheck size={17} /> Your password protects your editor. Your public wishlist link is shareable.</p>}
+        <p className="field-hint"><a className="subtle-link" href="/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
       </form>
       <div className="auth-links">{create ? <p>Already have a wishlist? <button onClick={() => navigate("/login")}>Log in</button></p> : <><p>New here? <button onClick={() => navigate("/create")}>Create a wishlist</button></p>{!recover && <button onClick={() => navigate("/recover")}>Forgot your password?</button>}{recover && <button onClick={() => navigate("/login")}>Back to sign in</button>}</>}</div>
     </section></main></div>;

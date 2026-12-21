@@ -12,6 +12,10 @@ function imageUrl(value) {
 }
 function clean(value, max) { return typeof value === "string" ? value.trim().slice(0, max) : ""; }
 
+export function pinterestImportApproved(config = {}) {
+  return config.importApproved ?? (process.env.PINTEREST_IMPORT_APPROVED === "true");
+}
+
 export function normalizePin(raw) {
   if (!validId(raw?.id)) return null;
   const images = raw.media?.images || {};
@@ -30,6 +34,7 @@ export function registerPinterest(app, { requireOwner, origin, limiter, config =
   const clientId = config.clientId ?? process.env.PINTEREST_CLIENT_ID;
   const clientSecret = config.clientSecret ?? process.env.PINTEREST_CLIENT_SECRET;
   const enabled = Boolean(clientId && clientSecret);
+  const importEnabled = enabled && pinterestImportApproved(config);
   const callback = new URL("/api/pinterest/callback", origin).href;
   const expectedScopes = "boards:read,pins:read";
   const states = new Map();
@@ -64,7 +69,7 @@ export function registerPinterest(app, { requireOwner, origin, limiter, config =
   const redirect = (res, result) => res.redirect(303, "/studio?pinterest=" + result);
 
   app.get("/api/pinterest/status", requireOwner, (_req, res) => {
-    res.json({ enabled, connected: Boolean(connection(_req)) });
+    res.json({ enabled, importEnabled, connected: Boolean(connection(_req)) });
   });
 
   app.post("/api/pinterest/connect", requireOwner, limit, (req, res) => {

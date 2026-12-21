@@ -8,7 +8,7 @@ import helmet from "helmet";
 import { rateLimit } from "express-rate-limit";
 import { defaultProfile, defaultTheme } from "../shared/model.js";
 import { openStore, transaction } from "./store.mjs";
-import { registerPinterest } from "./pinterest.mjs";
+import { pinterestImportApproved, registerPinterest } from "./pinterest.mjs";
 import { registerGroups } from "./groups.mjs";
 import sharp from "sharp";
 import { previewProduct, readPublic } from "./product.mjs";
@@ -116,6 +116,12 @@ export function createApp({
   const getImage = db.prepare("SELECT id FROM images WHERE id = ? AND account_id = ?");
   const ownerData = row => listJson(row, getItems.all(row.id).map(itemJson));
   const ownsImage = account => id => Boolean(getImage.get(id, account.id));
+  const approvedPinImports = pinterestImportApproved(pinterestConfig);
+  function checkPinImport(pin, existingPins = []) {
+    if (approvedPinImports || !pin || (!pin.image && !pin.color)) return;
+    if (existingPins.some(existing => existing?.id === pin.id && existing.image === pin.image && existing.color === pin.color)) return;
+    throw new HttpError(403, "Connected Pinterest imports are awaiting approval. You can add a public Pin link manually.");
+  }
 
   function startSession(row, res) {
     const secret = token();
@@ -250,7 +256,13 @@ export function createApp({
   app.patch("/api/me", requireOwner, (req, res) => {
     const body = object(req.body);
     const row = req.owner;
-    const nextProfile = body.profile === undefined ? row.profile : JSON.stringify(profile(body.profile, ownsImage(row)));
+    let nextProfile = row.profile;
+    if (body.profile !== undefined) {
+      const validated = profile(body.profile, ownsImage(row));
+      const existingPins = profileJson(row).mood.map(photo => photo.pin);
+      for (const photo of validated.mood) checkPinImport(photo.pin, existingPins);
+      nextProfile = JSON.stringify(validated);
+    }
     const nextTheme = body.theme === undefined ? row.theme : JSON.stringify(theme(body.theme));
     const published = body.published === undefined ? row.published : Number(body.published === true);
     const onboarded = body.onboarded === undefined ? row.onboarded : Number(body.onboarded === true);
@@ -279,6 +291,7 @@ export function createApp({
   app.post("/api/me/items", requireOwner, (req, res) => {
     if (getItems.all(req.owner.id).length >= 150) throw new HttpError(400, "Your wishlist can hold up to 150 gifts.");
     const gift = item(req.body, ownsImage(req.owner));
+    checkPinImport(gift.pin);
     const id = randomUUID();
     db.prepare(`
       INSERT INTO items (id, account_id, name, kind, category, price, budget, description, store, note, url, image_id, pin, priority, created_at)
@@ -290,6 +303,7 @@ export function createApp({
   app.patch("/api/me/items/:id", requireOwner, (req, res) => {
     const row = ownedItem(req);
     const gift = item(req.body, ownsImage(req.owner));
+    checkPinImport(gift.pin, [itemJson(row).pin]);
     db.prepare(`
       UPDATE items SET name = ?, kind = ?, category = ?, price = ?, budget = ?, description = ?, store = ?, note = ?, url = ?, image_id = ?, pin = ?, priority = ?
       WHERE id = ? AND account_id = ?

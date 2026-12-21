@@ -71,7 +71,7 @@ export function Wishlist({ list, owner = false, preview = false, onClaim, busyId
         })}
       </section>
     </div>
-    <div className="personal-footer"><Gift size={16} /> Made with wishlist. <a href="/">Make your own</a></div>
+    <div className="personal-footer"><Gift size={16} /> Made with wishlist. <a href="/">Make your own</a><a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a></div>
   </div>;
 }
 

@@ -100,7 +100,9 @@ Configure this exact redirect URI with Pinterest:
 
 `https://wishlist.isaacoliva.io/api/pinterest/callback`
 
-Provide the approved app's `PINTEREST_CLIENT_ID` and `PINTEREST_CLIENT_SECRET` as private container environment variables. The app requests only `boards:read,pins:read` and reads public boards. The OAuth connection is temporary and tokens are held only in server memory. The selected Pins retain links to their Pinterest sources. Users review the selected pins before publishing them or applying a suggested palette.
+Provide the approved app's `PINTEREST_CLIENT_ID` and `PINTEREST_CLIENT_SECRET` as private container environment variables. The app requests only `boards:read,pins:read` and reads public boards. The OAuth connection is temporary and tokens are held only in server memory. For initial Trial access, the connected picker displays Pins and temporary gift-category and palette suggestions. Manual public Pin references can be added separately.
+
+The connected import features require Pinterest's approval for saving selected public Pin metadata, displaying it on shared wishlists and applying suggested colors. Set `PINTEREST_IMPORT_APPROVED=true` in the container environment only after receiving that permission. Until then, connected browsing is read-only.
 
 The privacy page is `/privacy`. Describe the Pin picker, public moodboard and gift classification in the Pinterest app review. The connection feature is disabled until the application credentials are supplied. See the [Pinterest OAuth setup guide](https://developers.pinterest.com/docs/getting-started/set-up-authentication-and-authorization/) and [developer guidelines](https://developers.pinterest.com/terms/).
 

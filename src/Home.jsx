@@ -51,6 +51,6 @@ export default function Home({ navigate, signedIn, preset, onThemeChange }) {
       </section>
       <section className="how-section window-panel"><WindowBar title="Make your wishlist"/><h2>A little help choosing the right gift.</h2><div className="feature-grid"><article><span><Palette size={25}/></span><h3>Make it personal</h3><p>Choose a theme, accent colors, photos and the things that feel like you.</p></article><article><span><Heart size={25}/></span><h3>Share what you love</h3><p>Simple questions about your routines, hobbies and tastes help friends find a meaningful gift.</p></article><article><span><Gift size={25}/></span><h3>Save the surprise</h3><p>Gift-givers reserve items anonymously. You never receive claim notifications.</p></article></div><Button onClick={() => navigate(signedIn ? "/studio" : "/create")}>Create a wishlist <ArrowRight size={17}/></Button></section>
     </main>
-    <footer className="site-footer"><Brand navigate={navigate} /><a href="/privacy" onClick={event=>{event.preventDefault();navigate("/privacy");}}>Privacy</a><a href="/example" onClick={event => {event.preventDefault();navigate("/example");}}>Example wishlist</a></footer>
+    <footer className="site-footer"><Brand navigate={navigate} /><a href="/privacy" onClick={event=>{event.preventDefault();navigate("/privacy");}}>Privacy policy</a><a href="/example" onClick={event => {event.preventDefault();navigate("/example");}}>Example wishlist</a></footer>
   </div>;
 }
