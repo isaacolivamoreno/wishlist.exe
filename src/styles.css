@@ -479,6 +479,32 @@ fieldset legend { margin-bottom:9px; }
 .group-card-actions { display:flex;gap:9px;flex-wrap:wrap; }
 .public-controls { display:flex;align-items:center;gap:10px; }
 .public-controls .subtle-link { font-size:12px; }
+
+/* Secret Santa */
+.santa-card { background:#fffefb;border:1px solid #d8e0d1;border-radius:13px;padding:22px;display:grid;gap:16px; }
+.santa-card-head { display:flex;gap:15px;align-items:flex-start; }
+.santa-card-head .empty-icon { margin:0; }
+.santa-card-head > div { flex:1;min-width:0; }
+.santa-card-head h2 { font-size:24px;letter-spacing:-.03em; }
+.santa-card-head p { color:var(--muted);font-size:14px;line-height:1.6;margin-top:7px; }
+.santa-badge { flex:none;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;border-radius:20px;background:#e8efdf;color:#4d6d48; }
+.santa-badge.drawn { background:#f4e5e7;color:#9d3a4c; }
+.santa-summary { display:grid;gap:8px; }
+.santa-summary-line { display:flex;align-items:center;gap:8px;font-size:14px;color:#5b6b57; }
+.santa-summary-line strong { color:var(--ink); }
+.santa-note { font-size:14px;line-height:1.6;color:#5b6b57;background:#f0f3e8;border:1px solid #dde3d3;border-radius:9px;padding:12px 14px; }
+.santa-reveal { display:grid;gap:14px;background:#f6efe8;border:1.5px dashed #d9b48f;border-radius:12px;padding:18px; }
+.santa-reveal-label { font:700 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:#9a6a3f; }
+.santa-reveal-person { display:flex;align-items:center;gap:14px; }
+.santa-reveal-person h3 { font-size:22px; }
+.santa-reveal-person p { font-size:13px;color:var(--muted);margin-top:4px; }
+.santa-actions { display:flex;gap:10px;flex-wrap:wrap;align-items:center; }
+.santa-editor { border-top:1px dashed #d8e0d1;padding-top:18px; }
+.santa-exclusions { border:1px solid #dde3d3;border-radius:10px;padding:14px;margin:0; }
+.santa-exclusions legend { font-weight:750;font-size:13px;padding:0 6px; }
+.santa-exclusion-list { display:flex;flex-wrap:wrap;gap:8px;margin-top:12px; }
+.santa-exclusion { display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid #cdd4c8;border-radius:20px;background:#fffefb;font-size:13px;font-weight:650; }
+.santa-exclusion.selected { background:#2e503c;color:#fff;border-color:#2e503c; }
 /* Pinterest beta */
 .beta-label { vertical-align:middle;display:inline-block;font:800 11px/1 "Instrument Sans Variable",sans-serif;letter-spacing:.02em;border-radius:20px;padding:6px 9px;background:#f4e5e7;color:#9d3a4c;margin-left:8px; }
 .pinterest-connect { display:flex;align-items:center;gap:15px; }
@@ -793,6 +819,21 @@ input:focus-visible,textarea:focus-visible,select:focus-visible { outline:3px so
 .member-card { border:1.5px dashed var(--brown);border-radius:3px;background:var(--surface);box-shadow:3px 3px 0 var(--char); }
 .member-card .initials { background:var(--oat);color:var(--accent-text);border:1px solid var(--brown); }
 .member-card .button { font-size:11px; }
+
+.santa-card { border:2px solid var(--frame-border,var(--char));border-radius:0;box-shadow:5px 5px 0 var(--char);background:var(--surface); }
+.santa-card-head .empty-icon { display:grid;background:var(--oat);color:var(--accent-text);border-radius:2px; }
+.santa-badge { border-radius:0;border:1.5px solid var(--brown);background:var(--oat);color:var(--accent-text); }
+.santa-badge.drawn { background:var(--mustard);color:var(--char); }
+.santa-summary-line { color:var(--char2); }
+.santa-summary-line strong { color:var(--ink); }
+.santa-note { background:var(--oat);border:1.5px solid var(--brown);border-radius:2px;color:var(--char2); }
+.santa-reveal { background:var(--oat);border:1.5px dashed var(--brown);border-radius:2px; }
+.santa-reveal-label { color:var(--accent-text); }
+.santa-reveal-person p { color:var(--muted); }
+.santa-editor { border-top:1.5px dashed var(--brown); }
+.santa-exclusions { border:1.5px solid var(--brown);border-radius:2px;background:var(--surface); }
+.santa-exclusion { border:1.5px solid var(--brown);border-radius:20px;background:var(--surface); }
+.santa-exclusion.selected { background:var(--olive);color:var(--accent-ink,#fff);border-color:var(--char); }
 .group-members > .section-intro { background:var(--olive);color:var(--accent-ink,#fff);border:2px solid var(--char);padding:12px;box-shadow:3px 3px 0 var(--char); }
 .group-members .section-intro h2 { font:700 16px/1.2 var(--mono);text-transform:uppercase; }
 .group-members .section-intro p { color:var(--accent-ink,#fff);font-size:12px; }

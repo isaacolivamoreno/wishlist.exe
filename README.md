@@ -14,6 +14,7 @@ A shared, customizable wishlist app for gift-giving groups and individual lists.
 - Answer optional prompts about routines, interests, gift preferences, sizes and style. Music lovers can link their Discogs collection or wantlist.
 - Add product links and ideas, try product metadata auto-fill, upload photos and mark favorites.
 - Keep gift reservations hidden in Surprise Mode. No claim notifications are sent.
+- Run a Secret Santa draw inside a group: the group creator sets a title, optional budget, deadline and note, blocks pairs who shouldn't draw each other (couples, partners), then draws names. Only each participant sees their own recipient, and nobody draws themselves.
 - Use Pinterest Beta to select public Pins, suggest gift categories, and import a moodboard and palette when the developer integration is enabled.
 
 A group-only wishlist is editable with the private browser session established at creation. Saving it as an account enables access on additional devices and a separate sharing link. Anyone can browse published groups and lists; only the owner can modify their own list.
@@ -36,7 +37,7 @@ For hot reload, run `npm run dev:api` and `npm run dev` in separate terminals. V
 npm test
 ~~~
 
-Tests cover owner privacy, anonymous claims and undo, duplicate reservations, public group lookup, passwordless guest creation, converting a guest to a reusable account, cross-account protection, recovery, theme/Discogs validation, product metadata and the mocked Pinterest OAuth flow.
+Tests cover owner privacy, anonymous claims and undo, duplicate reservations, public group lookup, passwordless guest creation, converting a guest to a reusable account, cross-account protection, recovery, theme/Discogs validation, product metadata and the mocked Pinterest OAuth flow, plus Secret Santa draws (derangements, exclusions, recipient privacy and reset).
 
 ## Deploy on the NAS
 

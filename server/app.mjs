@@ -10,6 +10,7 @@ import { defaultProfile, defaultTheme, draftSessionDays, quickGiftSuggestions } 
 import { openStore, transaction } from "./store.mjs";
 import { pinterestImportApproved, registerPinterest } from "./pinterest.mjs";
 import { registerGroups } from "./groups.mjs";
+import { registerSecretSanta } from "./secret-santa.mjs";
 import sharp from "sharp";
 import { previewProduct, readPublic } from "./product.mjs";
 import { HttpError, object, text, slug, password, profile, theme, item } from "./validation.mjs";
@@ -477,6 +478,7 @@ export function createApp({
   });
 
   registerGroups(app, { db, requireOwner, startSession, ownerData, signupLimit, limiter });
+  registerSecretSanta(app, { db, requireOwner, limiter });
   const disconnectPinterest = registerPinterest(app, { requireOwner, origin, limiter, config: pinterestConfig, fetcher: pinterestFetch });
 
   app.use("/api", (_req, _res, next) => next(new HttpError(404, "That request could not be found.")));

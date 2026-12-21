@@ -81,6 +81,33 @@ export function openStore(filename) {
       item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
       guest_hash TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS secret_santas (
+      id TEXT PRIMARY KEY,
+      group_id TEXT NOT NULL UNIQUE REFERENCES groups(id) ON DELETE CASCADE,
+      title TEXT NOT NULL DEFAULT 'Secret Santa',
+      budget REAL,
+      deadline TEXT NOT NULL DEFAULT '',
+      message TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'drawn')),
+      created_at INTEGER NOT NULL,
+      drawn_at INTEGER
+    );
+
+    CREATE TABLE IF NOT EXISTS secret_santa_assignments (
+      santa_id TEXT NOT NULL REFERENCES secret_santas(id) ON DELETE CASCADE,
+      giver_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      recipient_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      PRIMARY KEY (santa_id, giver_id),
+      UNIQUE (santa_id, recipient_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS secret_santa_exclusions (
+      santa_id TEXT NOT NULL REFERENCES secret_santas(id) ON DELETE CASCADE,
+      account_a TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      account_b TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      PRIMARY KEY (santa_id, account_a, account_b)
+    );
   `);
   if (!db.prepare("PRAGMA table_info(accounts)").all().some(column => column.name === "guest")) {
     db.exec("ALTER TABLE accounts ADD COLUMN guest INTEGER NOT NULL DEFAULT 0");
