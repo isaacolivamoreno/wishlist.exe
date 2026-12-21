@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { createApp } from "../app.mjs";
 import { openStore } from "../store.mjs";
 import { defaultItem, defaultProfile, defaultTheme, quickGiftSuggestions } from "../../shared/model.js";
-import { suggestPinTheme, giftCategory, parsePinLink } from "../../shared/pinterest.js";
+import { suggestPinTheme, giftCategory, giftSuggestion, pinColors, parsePinLink } from "../../shared/pinterest.js";
+import sharp from "sharp";
 
 async function setup(fn, options = {}) {
   const db = openStore(":memory:");
@@ -220,6 +221,68 @@ test("Pinterest trial browsing permits manual references but requires approval f
   assert.equal((await owner("/me", "PATCH", { profile })).status, 200);
   assert.equal((await owner("/me", "PATCH", { profile: { ...profile, mood: [{ pin: imported, caption: "Inspiration" }] } })).status, 403);
 }, { pinterestConfig: { clientId: "test", clientSecret: "test", importApproved: false } }));
+
+test("Pinterest Trial previews colors from public Pin images and identifies specific gifts without saving imports", async () => {
+  const thumbnail = await sharp({ create: { width: 20, height: 20, channels: 3, background: "#8f4c34" } }).png().toBuffer();
+  const images = [];
+  const mockImages = async url => {
+    images.push(url);
+    if (url.endsWith("/redirect.jpg")) return new Response(null, { status: 302, headers: { location: "https://i.pinimg.com/564x/sample.jpg" } });
+    if (url.endsWith("/unsafe.jpg")) return new Response(null, { status: 302, headers: { location: "http://127.0.0.1/private" } });
+    return new Response(thumbnail, { headers: { "Content-Type": "image/png" } });
+  };
+  const mocked = async (url, options) => {
+    if (url.endsWith("/oauth/token")) return Response.json({ access_token: "test-token", expires_in: 3600 });
+    if (url.includes("/boards?")) return Response.json({ items: [{ id: "10", name: "Style", privacy: "PUBLIC" }], bookmark: null });
+    if (url.endsWith("/boards/10")) return Response.json({ id: "10", privacy: "PUBLIC" });
+    if (url.includes("/boards/10/pins?")) return Response.json({ items: [
+      { id: "1", title: "Gold rings", dominant_color: null, media: { images: { "1200x": { url: "https://i.pinimg.com/1200x/redirect.jpg" } } } },
+      { id: "2", title: "Sunday outfit", alt_text: "Suede loafers", dominant_color: "#63623c" },
+      { id: "3", title: "Ceramic trinkets", media: { images: { "600x": { url: "https://i.pinimg.com/600x/unsafe.jpg" } } } },
+      { id: "4", title: "Spring meadow" },
+    ] });
+    throw new Error("Unexpected test request");
+  };
+  await setup(async client => {
+    const owner = client(), outsider = client();
+    await owner("/auth/draft", "POST", { displayName: "Irene" });
+    let connect = await owner("/pinterest/connect", "POST");
+    let url = new URL(connect.body.url);
+    assert.equal(url.searchParams.get("scope"), "boards:read,pins:read");
+    const cancelled = await owner("/pinterest/callback?error=access_denied&state=" + url.searchParams.get("state"), "GET", undefined, { redirect: "manual" });
+    assert.equal(cancelled.headers.get("location"), "/studio?pinterest=cancelled");
+    connect = await owner("/pinterest/connect", "POST");
+    url = new URL(connect.body.url);
+    await owner("/pinterest/callback?code=fake&state=" + url.searchParams.get("state"), "GET", undefined, { redirect: "manual" });
+    assert.equal((await owner("/pinterest/status")).body.connected, true);
+    assert.equal((await owner("/pinterest/status")).body.importEnabled, false);
+    assert.equal((await owner("/pinterest/palette", "POST", { ids: ["1"] })).status, 400, "must browse the Pin before sampling");
+    const pins = (await owner("/pinterest/boards/10/pins")).body.pins;
+    assert.equal(pins[0].image, "https://i.pinimg.com/1200x/redirect.jpg");
+    assert.equal(giftSuggestion(pins[0]).label, "Jewelry & accessories");
+    assert.equal(giftSuggestion(pins[1]).label, "Shoes");
+    assert.equal(giftSuggestion(pins[2]).label, "Trinkets & collectibles");
+    assert.equal(giftSuggestion(pins[3]), null);
+    assert.equal(giftSuggestion({ title: "Olive cotton tee" }).label, "Clothing & bags");
+    assert.equal((await outsider("/pinterest/palette", "POST", { ids: ["1"] })).status, 401);
+    assert.equal((await owner("/pinterest/palette", "POST", { ids: ["999"] })).status, 400);
+    const palette = await owner("/pinterest/palette", "POST", { ids: ["1", "2", "3"] });
+    assert.equal(palette.status, 200);
+    assert.deepEqual(palette.body.colors, [{ id: "1", color: "#8f4c34" }, { id: "2", color: "#63623c" }, { id: "3", color: "" }]);
+    assert.deepEqual(images.sort(), ["https://i.pinimg.com/1200x/redirect.jpg", "https://i.pinimg.com/564x/sample.jpg", "https://i.pinimg.com/600x/unsafe.jpg"].sort());
+    assert.deepEqual(pinColors(palette.body.colors), ["#8f4c34", "#63623c"]);
+    assert.equal(suggestPinTheme(palette.body.colors, defaultTheme).accent, "#8f4c34");
+    assert.equal(suggestPinTheme([{ color: "#63623c" }, { color: "#d8c9a8" }, { color: "#73947d" }], defaultTheme).id, "linen");
+    assert.equal((await owner("/pinterest/palette", "POST", { ids: ["1"] })).status, 200);
+    assert.equal(images.length, 3, "sampled colors are reused within the browsing session");
+    const list = (await owner("/me")).body.list;
+    assert.equal(list.profile.mood.length, 0);
+    assert.deepEqual(list.theme, defaultTheme);
+    assert.equal((await owner("/me", "PATCH", { profile: { ...list.profile, mood: [{ pin: { id: "1", image: pins[0].image, color: palette.body.colors[0].color }, caption: "Gold rings" }] } })).status, 403);
+    assert.equal((await owner("/pinterest/disconnect", "POST")).status, 200);
+    assert.equal((await owner("/pinterest/palette", "POST", { ids: ["1"] })).status, 401);
+  }, { pinterestConfig: { clientId: "test", clientSecret: "test", importApproved: false, imageFetcher: mockImages }, pinterestFetch: mocked });
+});
 
 test("product previews reject private and reserved addresses and extract real metadata", async () => {
   const { publicIPv4, extractProduct } = await import("../product.mjs");

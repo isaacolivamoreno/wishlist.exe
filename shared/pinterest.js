@@ -15,19 +15,29 @@ export function parsePinLink(value) {
   }
 }
 
+const giftRules = [
+  ["Jewelry & accessories", "Clothing & style", /\b(?:jewel(?:ry|lery)|earrings?|necklaces?|bracelets?|rings?|pendants?|watches?|charms?)\b/],
+  ["Shoes", "Clothing & style", /\b(?:shoes?|sneakers?|boots?|loafers?|heels?|sandals?|flats?)\b/],
+  ["Clothing & bags", "Clothing & style", /\b(?:shirts?|tees?|t-shirts?|sweaters?|bags?|handbags?|scarves?|scarfs?|outfits?|clothing|jackets?|dresses?|pants|hoodies?)\b/],
+  ["Trinkets & collectibles", "Home & living", /\b(?:trinkets?|ornaments?|figurines?|keychains?|collectibles?|miniatures?|knick.knacks?)\b/],
+  ["Coffee, tea & treats", "Food & drink", /\b(?:coffee|teas?|matcha|mugs?|espresso|chocolate|snacks?|cooking|baking|kitchen)\b/],
+  ["Home & decor", "Home & living", /\b(?:ceramics?|pottery|candles?|vases?|lamps?|decor|bowls?|glassware|plants?|planters?|blankets?|pillows?|furniture|mirrors?)\b/],
+  ["Books & music", "Books & music", /\b(?:books?|novels?|vinyl|records?|albums?|turntables?|instruments?|guitars?)\b/],
+  ["Tech & gadgets", "Tech", /\b(?:headphones?|earbuds?|keyboards?|speakers?|gadgets?|cameras?|consoles?|electronics)\b/],
+  ["Arts & hobbies", "Art & hobbies", /\b(?:crafts?|paint(?:ing)?|sketch(?:book)?s?|journals?|pens?|knit(?:ting)?|sew(?:ing)?|crochet|embroidery|art supplies|puzzles?)\b/],
+  ["Outdoor & fitness gear", "Outdoors & fitness", /\b(?:hiking|camping|backpacks?|running|bikes?|yoga|fitness|water bottles?)\b/],
+  ["Experiences", "Experiences", /\b(?:concerts?|workshops?|museums?|restaurants?|classes|spa|tickets?|picnics?|experiences?)\b/],
+];
+
+export function giftSuggestion(pin) {
+  const words = [pin.title, pin.description, pin.altText].filter(Boolean).join(" ").toLowerCase();
+  const match = giftRules.find(([, , pattern]) => pattern.test(words));
+  if (match) return { label: match[0], category: match[1] };
+  return pin.product ? { label: "Product find", category: "Other" } : null;
+}
+
 export function giftCategory(pin) {
-  const words = (pin.title + " " + (pin.description || "")).toLowerCase();
-  const rules = [
-    ["Clothing & style", /jewel|earring|necklace|bracelet|ring\b|shoe|sneaker|boot|loafer|shirt|sweater|bag\b|handbag|scarf|watch\b|outfit|clothing/],
-    ["Home & living", /trinket|ornament|ceramic|pottery|candle|vase|lamp|decor|bowl|glassware|plant|planter|blanket|pillow|furniture|mirror/],
-    ["Food & drink", /coffee|tea\b|matcha|mug|espresso|kitchen|baking|chocolate|snack|cooking/],
-    ["Books & music", /book|novel|vinyl|record\b|album|turntable|instrument|guitar/],
-    ["Tech", /headphone|earbud|keyboard|speaker|gadget|camera|console|electronics/],
-    ["Art & hobbies", /craft|paint|sketch|journal|pen\b|knit|sew|crochet|embroid|fountain pen|art supply|puzzle|collectible/],
-    ["Outdoors & fitness", /hiking|camping|backpack|running|bike\b|yoga|fitness|water bottle/],
-    ["Experiences", /concert|workshop|museum|restaurant|class\b|spa\b|tickets|picnic|experience/],
-  ];
-  return rules.find(([, pattern]) => pattern.test(words))?.[0] || (pin.product ? "Other" : "");
+  return giftSuggestion(pin)?.category || "";
 }
 
 function rgb(hex) {
@@ -37,13 +47,17 @@ function distance(a, b) {
   return rgb(a).reduce((total, value, index) => total + (value - rgb(b)[index]) ** 2, 0);
 }
 
+export function pinColors(pins) {
+  return [...new Set(pins.map(pin => pin.color?.toLowerCase()).filter(color => /^#[a-f0-9]{6}$/.test(color || "")))].slice(0, 6);
+}
+
 export function suggestPinTheme(pins, current) {
-  const colors = [...new Set(pins.map(pin => pin.color?.toLowerCase()).filter(color => /^#[a-f0-9]{6}$/.test(color || "")))];
+  const colors = pinColors(pins);
   if (!colors.length) return null;
   const accent = colors[0];
   const distinct = colors.find(color => distance(color, accent) > 1800);
   const preset = themes.reduce((best, candidate) => {
-    const score = item => distance(accent, item.accent) + (distinct ? distance(distinct, item.secondary) : 0);
+    const score = item => 6 * distance(accent, item.accent) + (distinct ? distance(distinct, item.secondary) : 0);
     return score(candidate) < score(best) ? candidate : best;
   }, themes[0]);
   return { id: preset.id, accent, secondary: distinct || preset.secondary, layout: current.layout, font: current.font || "auto" };
