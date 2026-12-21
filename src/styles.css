@@ -1022,3 +1022,18 @@ input:focus-visible,textarea:focus-visible,select:focus-visible { outline:3px so
   .quick-setup-body { padding:14px; }
   .quick-suggestion-heading { align-items:flex-start; }
 }
+
+/* Secret Santa setup and private reveal */
+.santa-card-head h2, .santa-reveal-person h3 { overflow-wrap:anywhere; }
+.santa-card-head { flex-wrap:wrap; }
+.santa-card-head > div { min-width:180px; }
+.santa-exclusions { min-width:0; }
+.santa-pair-picker { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px; }
+.santa-confirm { display:grid;gap:12px;background:var(--oat);border:1.5px dashed var(--brown);padding:16px; }
+.santa-confirm p, .santa-reveal > p:not(.santa-reveal-label) { color:var(--char2);font-size:14px;line-height:1.6; }
+.santa-reveal-person > div:last-child { min-width:0; }
+@media (max-width:620px) {
+  .santa-card { padding:16px; }
+  .santa-pair-picker { grid-template-columns:1fr; }
+  .santa-card-head .santa-badge { margin-left:0; }
+}

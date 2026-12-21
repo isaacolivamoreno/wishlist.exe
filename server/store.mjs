@@ -91,7 +91,8 @@ export function openStore(filename) {
       message TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'drawn')),
       created_at INTEGER NOT NULL,
-      drawn_at INTEGER
+      drawn_at INTEGER,
+      drawn_count INTEGER NOT NULL DEFAULT 0
     );
 
     CREATE TABLE IF NOT EXISTS secret_santa_assignments (
@@ -114,6 +115,14 @@ export function openStore(filename) {
   }
   if (!db.prepare("PRAGMA table_info(accounts)").all().some(column => column.name === "draft")) {
     db.exec("ALTER TABLE accounts ADD COLUMN draft INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!db.prepare("PRAGMA table_info(secret_santas)").all().some(column => column.name === "drawn_count")) {
+    transaction(db, () => db.exec(`
+      ALTER TABLE secret_santas ADD COLUMN drawn_count INTEGER NOT NULL DEFAULT 0;
+      UPDATE secret_santas SET drawn_count = (
+        SELECT COUNT(*) FROM secret_santa_assignments WHERE santa_id = secret_santas.id
+      ) WHERE status = 'drawn';
+    `));
   }
   for (const name of ["store", "note"]) {
     if (!db.prepare("PRAGMA table_info(items)").all().some(column=>column.name===name)) db.exec("ALTER TABLE items ADD COLUMN " + name + " TEXT NOT NULL DEFAULT ''");

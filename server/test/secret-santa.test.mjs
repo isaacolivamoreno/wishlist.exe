@@ -152,3 +152,77 @@ test("drawSanta produces derangements and respects exclusions, or returns null",
   assert.equal(drawSanta(["a", "b"], [["a", "b"]]), null);
   assert.equal(drawSanta(["a"]), null);
 });
+
+test("secret santa validates setup and keeps exclusions fixed after names are drawn", async () => setup(async client => {
+  const { owner } = await family(client);
+  const path = "/groups/oliva-family/secret-santa";
+  assert.equal((await owner(path, "PUT", { title: "Exchange", deadline: "2026-02-31" })).status, 400);
+  assert.equal((await owner(path, "PUT", { title: "Exchange", budget: true })).status, 400);
+  const draft = await owner(path, "PUT", { title: "Exchange" });
+  assert.equal(draft.status, 200);
+  const [a, b] = draft.body.santa.eligible.map(member => member.accountId);
+  assert.equal((await owner(path, "PUT", { title: "Exchange", exclusions: [[a, b]] })).status, 200);
+  const draw = await owner(path + "/draw", "POST");
+  assert.equal(draw.status, 200);
+  assert.equal(draw.body.santa.participantCount, 4);
+  assert.equal((await owner(path, "PUT", { title: "Exchange", exclusions: [] })).status, 409);
+  const edit = await owner(path, "PUT", { title: "Exchange update", message: "Bring your gift to dinner." });
+  assert.equal(edit.status, 200);
+  assert.deepEqual(edit.body.santa.exclusions, [[a, b].sort()]);
+  assert.deepEqual(edit.body.santa.myRecipient, draw.body.santa.myRecipient);
+  assert.equal((await owner("/groups/OLIVA-FAMILY/secret-santa")).status, 200);
+}));
+
+test("late joiners have no assignment, and leaving or unpublishing invalidates a draw", async () => setup(async client => {
+  const { owner, maya, june, outsider } = await family(client);
+  const path = "/groups/oliva-family/secret-santa";
+  assert.equal((await owner(path, "PUT", { title: "Exchange" })).status, 200);
+  const draw = await owner(path + "/draw", "POST");
+  assert.equal(draw.status, 200);
+  assert.equal((await outsider("/groups/oliva-family/join", "POST", { firstName: "Late", lastName: "Joiner" })).status, 200);
+  const late = await outsider(path);
+  assert.equal(late.body.santa.isMember, true);
+  assert.equal(late.body.santa.status, "drawn");
+  assert.equal(late.body.santa.myRecipient, null);
+  assert.equal(late.body.santa.participantCount, 4);
+  assert.equal((await maya("/me", "PATCH", { published: false })).status, 200);
+  assert.equal((await owner(path)).body.santa.status, "needs-reset");
+  assert.equal((await maya(path)).body.santa.myRecipient, null);
+  assert.equal((await june(path)).body.santa.myRecipient, null);
+  assert.equal((await maya("/me", "PATCH", { published: true })).status, 200);
+  assert.deepEqual((await owner(path)).body.santa.myRecipient, draw.body.santa.myRecipient);
+  assert.equal((await maya("/me/groups/oliva-family/membership", "DELETE")).status, 200);
+  assert.equal((await maya(path)).body.santa.isMember, false);
+  assert.equal((await maya(path)).body.santa.myRecipient, null);
+  const invalid = await owner(path);
+  assert.equal(invalid.body.santa.status, "needs-reset");
+  assert.equal(invalid.body.santa.myRecipient, null);
+  assert.equal((await owner(path + "/reset", "POST")).body.santa.status, "draft");
+  assert.equal((await owner(path + "/draw", "POST")).body.santa.participantCount, 4);
+}));
+
+test("deleting a participant cannot leave a partially drawn exchange visible", async () => setup(async (client, db) => {
+  const { owner, maya } = await family(client);
+  const path = "/groups/oliva-family/secret-santa";
+  assert.equal((await owner(path, "PUT", { title: "Exchange" })).status, 200);
+  assert.equal((await owner(path + "/draw", "POST")).status, 200);
+  assert.equal((await maya("/me", "DELETE", { confirm: "DELETE" })).status, 200);
+  assert.ok(db.prepare("SELECT COUNT(*) AS count FROM secret_santa_assignments").get().count < 4);
+  const view = (await owner(path)).body.santa;
+  assert.equal(view.status, "needs-reset");
+  assert.equal(view.myRecipient, null);
+}));
+
+test("drawSanta handles densely constrained and impossible groups", () => {
+  const ids = Array.from({ length: 10 }, (_, i) => String(i));
+  const pairsWithin = members => members.flatMap((a, index) => members.slice(index + 1).map(b => [a, b]));
+  const impossible = pairsWithin(ids.slice(0, 6));
+  assert.equal(drawSanta(ids, impossible), null, "six people cannot all draw from four remaining people");
+  const possible = [...pairsWithin(ids.slice(0, 5)), ...pairsWithin(ids.slice(5))];
+  for (let i = 0; i < 30; i++) {
+    const draw = drawSanta(ids, possible);
+    assert.deepEqual(Object.values(draw).sort(), ids);
+    assert.ok(ids.slice(0, 5).every(id => ids.slice(5).includes(draw[id])));
+    assert.ok(ids.slice(5).every(id => ids.slice(0, 5).includes(draw[id])));
+  }
+});
