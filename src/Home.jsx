@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { ArrowRight, ArrowUpRight, Check, Coffee, EyeOff, Gift, Heart, Link2, Palette, Sparkles } from "lucide-react";
 import { defaultTheme, themes, themeStyles } from "../shared/model.js";
 import { Brand, Button, GiftIcon, Initials, WindowBar, SwatchStrip } from "./ui.jsx";
@@ -18,8 +18,7 @@ function ThemeMini({ preset, active = false, onClick }) {
   </button>;
 }
 
-export default function Home({ navigate, signedIn }) {
-  const [preset, setPreset] = useState(themes[0]);
+export default function Home({ navigate, signedIn, preset, onThemeChange }) {
   const theme = { ...defaultTheme, id: preset.id, accent: preset.accent, secondary: preset.secondary };
   return <div className="home">
     <header className="site-header"><Brand navigate={navigate} /><nav aria-label="Main navigation"><a href="/groups" onClick={event=>{event.preventDefault();navigate("/groups");}}>Find a group</a><a href="/example" onClick={event => { event.preventDefault(); navigate("/example"); }}>Example list</a><Button variant="quiet" onClick={() => navigate(signedIn ? "/studio" : "/login")}>{signedIn ? "My dashboard" : "Log in"}</Button><Button onClick={() => navigate(signedIn ? "/studio" : "/groups/new")}>{signedIn ? "My wishlist" : "Create group"} <ArrowRight size={16} /></Button></nav></header>
@@ -47,8 +46,8 @@ export default function Home({ navigate, signedIn }) {
       </section>
       <GroupFinder navigate={navigate}/>
       <section className="theme-section window-panel">
-        <WindowBar title="Themes & colors" meta="customizable"/><div className="section-intro"><div><h2>Pick your own style.</h2><p>Choose a theme, then change its accents and colors.</p></div></div>
-        <div className="theme-minis">{themes.map(item => <ThemeMini key={item.id} preset={item} active={preset.id === item.id} onClick={() => setPreset(item)}/>)}</div>
+        <WindowBar title="Themes & colors" meta="customizable"/><div className="section-intro"><div><h2>Pick your own style.</h2><p>Try a theme to see the whole site change.</p></div></div>
+        <div className="theme-minis">{themes.map(item => <ThemeMini key={item.id} preset={item} active={preset.id === item.id} onClick={() => onThemeChange(item)}/>)}</div>
       </section>
       <section className="how-section window-panel"><WindowBar title="Make your wishlist"/><h2>A little help choosing the right gift.</h2><div className="feature-grid"><article><span><Palette size={25}/></span><h3>Make it personal</h3><p>Choose a theme, accent colors, photos and the things that feel like you.</p></article><article><span><Heart size={25}/></span><h3>Share what you love</h3><p>Simple questions about your routines, hobbies and tastes help friends find a meaningful gift.</p></article><article><span><Gift size={25}/></span><h3>Save the surprise</h3><p>Gift-givers reserve items anonymously. You never receive claim notifications.</p></article></div><Button onClick={() => navigate(signedIn ? "/studio" : "/create")}>Create a wishlist <ArrowRight size={17}/></Button></section>
     </main>

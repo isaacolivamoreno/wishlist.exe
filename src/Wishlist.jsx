@@ -50,7 +50,7 @@ export function Wishlist({ list, owner = false, preview = false, onClaim, busyId
     (!availableOnly || owner || !gift.claimed) && (!query || [gift.name, gift.description, gift.category].join(" ").toLowerCase().includes(query.toLowerCase())));
   const title = profile.title || (profile.displayName + "'s wishlist");
 
-  return <div className={"personal-page theme-" + theme.id + " layout-" + theme.layout + (preview ? " preview-page" : "")} style={themeStyles(theme)}>
+  return <div className={"personal-page theme-frame theme-" + theme.id + " layout-" + theme.layout + (preview ? " preview-page" : "")} style={themeStyles(theme)}>
     <div className="personal-top"><div className="personal-header">
       <div className="personal-heading">
         <div><p className="personal-eyebrow">wishlist.exe {profile.occasion !== "Everyday wishlist" && " / " + profile.occasion}</p><h1>{title}</h1>{profile.bio && <p className="personal-bio">{profile.bio}</p>}</div>
@@ -75,7 +75,7 @@ export function Wishlist({ list, owner = false, preview = false, onClaim, busyId
   </div>;
 }
 
-export function PublicPage({ handle, example, navigate }) {
+export function PublicPage({ handle, example, exampleTheme, navigate }) {
   const [list, setList] = useState(example ? demoList : null);
   const [owner, setOwner] = useState(false);
   const [authenticatedOwner,setAuthenticatedOwner]=useState(false);
@@ -138,8 +138,10 @@ export function PublicPage({ handle, example, navigate }) {
     setMessage(await copyText(url) ? "Link copied." : url);
   }
 
-  return <><div className="public-top"><Brand navigate={navigate} />{owner ? <div className="public-controls">{!authenticatedOwner&&list?.guest ? <span className="field-hint">Edit on the device you joined from.</span> : <Button variant="quiet" onClick={() => navigate(authenticatedOwner?"/studio":"/login?who="+encodeURIComponent(handle))}><EyeOff size={16} /> {authenticatedOwner?"My dashboard":"Edit my wishlist"}</Button>}{!authenticatedOwner&&<button className="subtle-link" onClick={()=>{try{localStorage.removeItem("wishlist-surprise-"+handle);}catch{} setSafeMode(false);}}>Show gift claims</button>}</div> : <Button variant="quiet" onClick={() => navigate("/create")}>Make your own <ArrowUpRight size={16} /></Button>}</div>
+  const visibleList = example && exampleTheme ? { ...list, theme: exampleTheme } : list;
+  const activeTheme = visibleList?.theme;
+  return <div className={activeTheme ? "public-shell theme-frame theme-" + activeTheme.id : "public-shell"} style={activeTheme ? themeStyles(activeTheme) : undefined}><div className="public-top"><Brand navigate={navigate} />{owner ? <div className="public-controls">{!authenticatedOwner&&list?.guest ? <span className="field-hint">Edit on the device you joined from.</span> : <Button variant="quiet" onClick={() => navigate(authenticatedOwner?"/studio":"/login?who="+encodeURIComponent(handle))}><EyeOff size={16} /> {authenticatedOwner?"My dashboard":"Edit my wishlist"}</Button>}{!authenticatedOwner&&<button className="subtle-link" onClick={()=>{try{localStorage.removeItem("wishlist-surprise-"+handle);}catch{} setSafeMode(false);}}>Show gift claims</button>}</div> : <Button variant="quiet" onClick={() => navigate("/create")}>Make your own <ArrowUpRight size={16} /></Button>}</div>
     {example && <div className="example-note">You're viewing an example wishlist. Try reserving a gift!</div>}
-    {!list ? <div className="center-state">{error ? <><Empty title="Wishlist unavailable" description={error} /><Button onClick={() => navigate("/")}>Return home</Button></> : <p>Opening wishlist…</p>}</div> : <Wishlist list={list} owner={owner} onClaim={claim} busyId={busy} message={message} onShare={list.guest?null:share} />}
-  </>;
+    {!list ? <div className="center-state">{error ? <><Empty title="Wishlist unavailable" description={error} /><Button onClick={() => navigate("/")}>Return home</Button></> : <p>Opening wishlist…</p>}</div> : <Wishlist list={visibleList} owner={owner} onClaim={claim} busyId={busy} message={message} onShare={list.guest?null:share} />}
+  </div>;
 }

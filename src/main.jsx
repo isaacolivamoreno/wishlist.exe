@@ -14,12 +14,22 @@ import { PublicPage } from "./Wishlist.jsx";
 import { api } from "./api.js";
 import { CreateGroup, GroupFinder, GroupPage } from "./Groups.jsx";
 import { Brand } from "./ui.jsx";
+import { defaultTheme, themes, themeStyles } from "../shared/model.js";
 
 function App() {
   const [path, setPath] = useState(location.pathname.replace(/\/$/, "") || "/");
   const [initialList, setInitialList] = useState(null);
   const [signedIn, setSignedIn] = useState(false);
   const [recovery, setRecovery] = useState("");
+  const [preset, setPreset] = useState(() => {
+    try { return themes.find(theme => theme.id === localStorage.getItem("wishlist-site-theme")) || themes[0]; }
+    catch { return themes[0]; }
+  });
+  const siteTheme = { ...defaultTheme, id: preset.id, accent: preset.accent, secondary: preset.secondary };
+  function chooseTheme(nextPreset) {
+    setPreset(nextPreset);
+    try { localStorage.setItem("wishlist-site-theme", nextPreset.id); } catch {}
+  }
   function navigate(to) {
     history.pushState(null, "", to);
     setPath(new URL(to,location.origin).pathname.replace(/\/$/, "") || "/");
@@ -55,10 +65,10 @@ function App() {
   else if (path === "/groups/new") view = <CreateGroup navigate={navigate} onGroupCreated={groupCreated}/>;
   else if (path === "/groups") view = <><header className="site-header"><Brand navigate={navigate}/></header><main className="group-page"><GroupFinder navigate={navigate}/></main></>;
   else if (path.startsWith("/g/")) view = <GroupPage key={path} handle={decodeURIComponent(path.slice(3))} navigate={navigate} onGroupCreated={groupCreated}/>;
-  else if (path === "/example") view = <PublicPage key="example" handle="example" example navigate={navigate}/>;
+  else if (path === "/example") view = <PublicPage key="example" handle="example" example exampleTheme={siteTheme} navigate={navigate}/>;
   else if (path.startsWith("/w/")) view = <PublicPage key={path} handle={decodeURIComponent(path.slice(3))} navigate={navigate}/>;
-  else view = <Home navigate={navigate} signedIn={signedIn}/>;
-  return <>{view}{recovery && <RecoveryDialog code={recovery} close={() => setRecovery("")}/>}</>;
+  else view = <Home navigate={navigate} signedIn={signedIn} preset={preset} onThemeChange={chooseTheme}/>;
+  return <div className={"site-shell theme-frame theme-" + siteTheme.id} style={themeStyles(siteTheme)}>{view}{recovery && <RecoveryDialog code={recovery} close={() => setRecovery("")}/>}</div>;
 }
 
 createRoot(document.getElementById("root")).render(<App/>);
