@@ -22,7 +22,7 @@ export function GroupFinder({ navigate, compact = false }) {
 }
 
 function NameFields({ first, last, setFirst, setLast }) {
-  return <div className="form-row"><Field label="First name"><input required maxLength={40} autoComplete="given-name" value={first} onChange={event=>setFirst(event.target.value)} placeholder="Maya"/></Field><Field label="Last name"><input required maxLength={50} autoComplete="family-name" value={last} onChange={event=>setLast(event.target.value)} placeholder="Johnson"/></Field></div>;
+  return <div className="form-row"><Field label="First name"><input required maxLength={40} autoComplete="given-name" value={first} onChange={event=>setFirst(event.target.value)} placeholder="Irene"/></Field><Field label="Last name"><input required maxLength={50} autoComplete="family-name" value={last} onChange={event=>setLast(event.target.value)} placeholder="Johnson"/></Field></div>;
 }
 
 export function CreateGroup({ navigate, onGroupCreated }) {

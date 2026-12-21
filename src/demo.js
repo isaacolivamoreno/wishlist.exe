@@ -5,8 +5,8 @@ export const demoList = {
   theme: { ...defaultTheme },
   profile: {
     ...defaultProfile,
-    displayName: "Maya",
-    title: "Maya's little wishlist",
+    displayName: "Irene",
+    title: "Irene's little wishlist",
     occasion: "Birthday",
     bio: "I love slow mornings, being outside and finding things with a little character. The smallest thoughtful gifts are always my favorite.",
     drink: "Coffee",

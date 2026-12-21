@@ -10,7 +10,7 @@ function ThemeMini({ preset, active = false, onClick }) {
   const theme = { ...defaultTheme, id: preset.id, accent: preset.accent, secondary: preset.secondary };
   return <button type="button" className={"theme-mini theme-" + preset.id + (active ? " selected" : "")} onClick={onClick} aria-pressed={active}>
     <div className="mini-paper" style={themeStyles(theme)}>
-      <div className="mini-top"><span className="mini-avatar">M</span><div><strong>My wishlist</strong><span>Little things I love</span></div></div>
+      <div className="mini-top"><span className="mini-avatar">{demoList.profile.displayName[0]}</span><div><strong>My wishlist</strong><span>Little things I love</span></div></div>
       <div className="mini-items"><span><Gift size={14}/></span><span><Coffee size={14}/></span><span><Heart size={14}/></span></div>
       <span className="mini-bar"></span>
     </div>
@@ -34,9 +34,9 @@ export default function Home({ navigate, signedIn }) {
         </div>
         <div className="hero-preview">
           <div className="preview-window">
-            <div className="preview-toolbar"><span className="window-circles"><i/><i/><i/></span><span>wishlist / maya</span><button type="button" aria-label="Open example wishlist" onClick={() => navigate("/example")}><ArrowUpRight size={15}/></button></div>
+            <div className="preview-toolbar"><span className="window-circles"><i/><i/><i/></span><span>wishlist / {demoList.profile.displayName.toLowerCase()}</span><button type="button" aria-label="Open example wishlist" onClick={() => navigate("/example")}><ArrowUpRight size={15}/></button></div>
             <div className={"mini-wishlist theme-" + preset.id} style={themeStyles(theme)}>
-              <div className="mini-wishlist-heading"><div><span className="occasion">wishlist.exe / birthday</span><h2>Maya's little wishlist</h2><p>Slow mornings, little adventures and thoughtful things.</p></div></div>
+              <div className="mini-wishlist-heading"><div><span className="occasion">wishlist.exe / birthday</span><h2>{demoList.profile.title}</h2><p>Slow mornings, little adventures and thoughtful things.</p></div></div>
               <div className="mini-preferences"><span><Coffee size={15} /> Coffee lover</span><span><Heart size={15} /> Handmade gifts</span><span><Sparkles size={15} /> Experiences</span></div>
               <div className="mini-subheading"><strong>Gift ideas</strong><span>Under $50</span></div>
               <div className="hero-gifts">{[demoList.items[0], demoList.items[1]].map(gift => <div className="hero-gift" key={gift.id}><div className="hero-gift-photo">{gift.image ? <img src={photoUrl(gift.image)} alt={gift.name}/> : <GiftIcon category={gift.category} size={40}/>}</div><div className="hero-gift-body"><small>{gift.category}</small><strong>{gift.name}</strong><span>{gift.price ? "$" + gift.price.toFixed(2) : "Under $25"}</span><span className="hero-claim"><Gift size={13}/> Claim gift</span></div></div>)}</div>
