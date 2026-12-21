@@ -44,6 +44,7 @@ export const fonts = [
   { id: "serif", name: "Instrument Serif", css: '"Instrument Serif", serif' },
 ];
 export const defaultTheme = { id: "linen", accent: themes[0].accent, secondary: themes[0].secondary, layout: "grid", font: "auto" };
+export const minimumPasswordLength = 8;
 export const defaultItem = { name: "", kind: "Gift idea", category: "Other", price: "", budget: "any", description: "", store: "", note: "", url: "", image: "", pin: null, priority: false };
 
 export function priceLabel(amount, currency) {

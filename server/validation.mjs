@@ -1,4 +1,4 @@
-import { budgets, budgetFor, categories, currencies, defaultProfile, defaultTheme, drinks, giftTypes, kinds, occasions, themes, fonts } from "../shared/model.js";
+import { budgets, budgetFor, categories, currencies, defaultProfile, defaultTheme, drinks, giftTypes, kinds, occasions, themes, fonts, minimumPasswordLength } from "../shared/model.js";
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -35,8 +35,8 @@ export function slug(value) {
 }
 
 export function password(value) {
-  if (typeof value !== "string" || value.length < 12 || value.length > 128) {
-    throw new HttpError(400, "Use a password between 12 and 128 characters.");
+  if (typeof value !== "string" || value.length < minimumPasswordLength || value.length > 128) {
+    throw new HttpError(400, "Use a password between " + minimumPasswordLength + " and 128 characters.");
   }
   return value;
 }

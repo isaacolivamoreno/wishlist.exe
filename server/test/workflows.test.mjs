@@ -78,7 +78,8 @@ test("group links work for guests, guest editing is session-protected, and upgra
   assert.equal((await visitor("/lists/"+oldSlug+"/claims/"+gift.body.item.id,"POST")).status,200);
   const other=await member("/groups","POST",{name:"School friends",firstName:"Maya",lastName:"Johnson"});
   assert.equal(other.status,409);
-  const upgrade=await member("/auth/upgrade","POST",{slug:"maya-johnson",password:"Strong password 123!"});
+  assert.equal((await member("/auth/upgrade","POST",{slug:"maya-johnson",password:"seven77"})).status,400);
+  const upgrade=await member("/auth/upgrade","POST",{slug:"maya-johnson",password:"eight888"});
   assert.equal(upgrade.status,200);
   assert.equal(upgrade.body.list.guest,false);
   assert.equal(upgrade.body.list.items[0].name,"A journal");
@@ -91,15 +92,20 @@ test("group links work for guests, guest editing is session-protected, and upgra
 
 test("account recovery, cross-owner editing, CSRF protection and validated profile colors",async()=>setup(async client=>{
   const a=client(), b=client();
-  const created=await a("/auth/register","POST",{displayName:"A",slug:"alex",password:"a long password"});
+  assert.equal((await a("/auth/register","POST",{displayName:"A",slug:"alex",password:"seven77"})).status,400);
+  const created=await a("/auth/register","POST",{displayName:"A",slug:"alex",password:"eight888"});
+  assert.equal(created.status,201);
+  assert.equal((await client()("/auth/login","POST",{slug:"alex",password:"eight888"})).status,200);
   const second=await b("/auth/register","POST",{displayName:"B",slug:"blake",password:"another strong password"});
   assert.equal(second.status,201);
   const added=await a("/me/items","POST",{...defaultItem,name:"An item"});
   assert.equal((await b("/me/items/"+added.body.item.id,"DELETE")).status,404);
   assert.equal((await a("/me","PATCH",{theme:{...defaultTheme,accent:"url(http://example.test)"}})).status,400);
   assert.equal((await a("/me","PATCH",{published:true},{origin:"https://evil.example"})).status,403);
-  const reset=await b("/auth/recover","POST",{slug:"alex",recoveryCode:created.body.recoveryCode,password:"a new strong password"});
+  assert.equal((await b("/auth/recover","POST",{slug:"alex",recoveryCode:created.body.recoveryCode,password:"seven77"})).status,400);
+  const reset=await b("/auth/recover","POST",{slug:"alex",recoveryCode:created.body.recoveryCode,password:"newpass8"});
   assert.equal(reset.status,200);
+  assert.equal((await client()("/auth/login","POST",{slug:"alex",password:"newpass8"})).status,200);
   assert.equal((await a("/me")).status,401);
   assert.equal((await b("/auth/recover","POST",{slug:"alex",recoveryCode:created.body.recoveryCode,password:"third strong password"})).status,401);
 }));

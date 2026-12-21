@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, EyeOff, Gift, Link2, Plus, Search, Users } from "lucide-react";
 import { api, copyText } from "./api.js";
 import { Brand, Button, Empty, Field, Initials, Message } from "./ui.jsx";
+import { minimumPasswordLength } from "../shared/model.js";
 
 export function groupHandle(value) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0,40).replace(/-+$/,"");
@@ -92,5 +93,5 @@ export function UpgradeDialog({ list, close, onSuccess }) {
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   async function submit(event){event.preventDefault();setBusy(true);setError("");try{const result=await api("/auth/upgrade",{method:"POST",body:{slug,password}});onSuccess(result);}catch(err){setError(err.message);}finally{setBusy(false);}}
-  return <div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true"><h2>Make this wishlist yours anywhere.</h2><p>Your existing gifts and group memberships stay with your account. Choose a username and a password.</p><form className="form-stack" onSubmit={submit}><Field label="Unique username" hint={"Your personal link: /w/"+slug}><input required maxLength={32} value={slug} onChange={event=>setSlug(groupHandle(event.target.value).slice(0,32))}/></Field><Field label="Password" hint="At least 12 characters."><input required minLength={12} maxLength={128} type="password" autoComplete="new-password" value={password} onChange={event=>setPassword(event.target.value)}/></Field><Message error>{error}</Message><div className="form-actions"><Button variant="secondary" type="button" onClick={close}>Later</Button><Button type="submit" disabled={busy}>{busy?"Saving…":"Save my wishlist"} <ArrowRight size={16}/></Button></div></form></section></div>;
+  return <div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true"><h2>Make this wishlist yours anywhere.</h2><p>Your existing gifts and group memberships stay with your account. Choose a username and a password.</p><form className="form-stack" onSubmit={submit}><Field label="Unique username" hint={"Your personal link: /w/"+slug}><input required maxLength={32} value={slug} onChange={event=>setSlug(groupHandle(event.target.value).slice(0,32))}/></Field><Field label="Password" hint={"At least " + minimumPasswordLength + " characters."}><input required minLength={minimumPasswordLength} maxLength={128} type="password" autoComplete="new-password" value={password} onChange={event=>setPassword(event.target.value)}/></Field><Message error>{error}</Message><div className="form-actions"><Button variant="secondary" type="button" onClick={close}>Later</Button><Button type="submit" disabled={busy}>{busy?"Saving…":"Save my wishlist"} <ArrowRight size={16}/></Button></div></form></section></div>;
 }

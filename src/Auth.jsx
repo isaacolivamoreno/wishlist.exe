@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Gift, ShieldCheck } from "lucide-react";
 import { api, copyText } from "./api.js";
 import { Brand, Button, Field, Message } from "./ui.jsx";
+import { minimumPasswordLength } from "../shared/model.js";
 
 function toSlug(value) {
   return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32).replace(/-+$/, "");
@@ -36,7 +37,7 @@ export default function Auth({ mode, navigate, onAuthenticated }) {
         {create && <Field label="Your name"><input autoComplete="nickname" value={name} maxLength={60} required placeholder="Irene" onChange={event => { setName(event.target.value); if (!handleEdited) setHandle(toSlug(event.target.value)); }}/></Field>}
         <Field label={create ? "Your wishlist link" : "Wishlist link or username"} hint={create ? "3 to 32 letters, numbers or hyphens." : undefined}><div className="slug-input"><span>/w/</span><input autoComplete="username" placeholder="irene" required value={handle} maxLength={32} onChange={event => {setHandleEdited(true);setHandle(toSlug(event.target.value));}} /></div></Field>
         {recover && <Field label="Recovery code"><input autoComplete="off" value={recovery} required onChange={event => setRecovery(event.target.value)} placeholder="Your saved recovery code"/></Field>}
-        <Field label={recover ? "New password" : "Password"} hint={create || recover ? "At least 12 characters." : undefined}><div className="password-field"><input type={reveal ? "text" : "password"} required minLength={create || recover ? 12 : undefined} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} autoComplete={create || recover ? "new-password" : "current-password"}/><button type="button" className="icon-button" aria-label={reveal ? "Hide password" : "Show password"} onClick={() => setReveal(!reveal)}>{reveal ? <EyeOff size={20}/> : <Eye size={20}/>}</button></div></Field>
+        <Field label={recover ? "New password" : "Password"} hint={create || recover ? "At least " + minimumPasswordLength + " characters." : undefined}><div className="password-field"><input type={reveal ? "text" : "password"} required minLength={create || recover ? minimumPasswordLength : undefined} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} autoComplete={create || recover ? "new-password" : "current-password"}/><button type="button" className="icon-button" aria-label={reveal ? "Hide password" : "Show password"} onClick={() => setReveal(!reveal)}>{reveal ? <EyeOff size={20}/> : <Eye size={20}/>}</button></div></Field>
         <Message error>{error}</Message>
         <Button type="submit" disabled={busy} className="full-width">{busy ? "Please wait…" : create ? "Create my wishlist" : recover ? "Reset password" : "Sign in"} <ArrowRight size={18}/></Button>
         {create && <p className="auth-hint"><ShieldCheck size={17} /> Your password protects your editor. Your public wishlist link is shareable.</p>}
